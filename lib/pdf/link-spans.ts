@@ -21,13 +21,26 @@ export type PdfLinkSpan = {
 const URL_RE =
   /\b(?:https?:\/\/|www\.)[^\s<>"'()\[\]{}]+/gi;
 
+/** ASCII and Devanagari digits (०–९). */
+const DIGIT = '[0-9\\u0966-\\u096F]';
+const LEADING_MOBILE = '[6-9\\u096C-\\u096F]';
+
 /**
- * Indian mobile candidates: optional +91 / 91 / 0, then 10 digits starting 6–9.
- * Allows spaces or dashes between digit groups. Rejects times like 10:30 via
- * digit-normalization + isValidIndianMobile.
+ * Indian mobile candidates: optional +91 / ९१ / 0 / ०, then 10 digits starting 6–9.
+ * Digits may be ASCII or Devanagari. Spaces or dashes between groups are allowed.
+ * Times like 10:30 / १०:३० are rejected by length and the 6–9 start digit.
  */
-const PHONE_RE =
-  /(?:\+?91[\s-]*)?(?:0[\s-]*)?[6-9](?:[\s-]*\d){9}\b/g;
+const PHONE_RE = new RegExp(
+  `(?<!${DIGIT})(?:\\+?(?:91|\\u096F\\u0967)[\\s-]*)?(?:(?:0|\\u0966)[\\s-]*)?${LEADING_MOBILE}(?:[\\s-]*${DIGIT}){9}(?!${DIGIT})`,
+  'g',
+);
+
+/** Map Devanagari digits to ASCII so tel: links dial in English. */
+export function devanagariDigitsToAscii(input: string): string {
+  return input.replace(/[\u0966-\u096F]/g, (ch) =>
+    String(ch.charCodeAt(0) - 0x0966),
+  );
+}
 
 function trimUrlMatch(raw: string): string {
   return raw.replace(/[.,;:!?)]+$/g, '');
@@ -40,7 +53,7 @@ function toAbsoluteUrl(matched: string): string {
 }
 
 function toTelHref(matched: string): string | null {
-  const digits = normalizeIndianMobileDigits(matched);
+  const digits = normalizeIndianMobileDigits(devanagariDigitsToAscii(matched));
   if (!isValidIndianMobile(digits)) return null;
   return `tel:+91${digits}`;
 }

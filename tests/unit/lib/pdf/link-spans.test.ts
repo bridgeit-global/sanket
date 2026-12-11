@@ -55,4 +55,25 @@ describe('findPdfLinkSpans', () => {
   it('rejects numbers that do not start with 6–9 after normalization', () => {
     expect(findPdfLinkSpans('Landline 02212345678')).toEqual([]);
   });
+
+  it('dials Devanagari mobiles as English tel links and keeps the written text', () => {
+    const spans = findPdfLinkSpans(
+      'संपर्क +९१ ९८७६५-४३२१० किंवा ९८७६५४३२१०',
+    );
+    expect(spans).toHaveLength(2);
+    expect(spans[0]).toMatchObject({
+      kind: 'tel',
+      text: '+९१ ९८७६५-४३२१०',
+      href: 'tel:+919876543210',
+    });
+    expect(spans[1]).toMatchObject({
+      kind: 'tel',
+      text: '९८७६५४३२१०',
+      href: 'tel:+919876543210',
+    });
+  });
+
+  it('does not treat Devanagari clock times as phones', () => {
+    expect(findPdfLinkSpans('वेळ १०:३० वाजता')).toEqual([]);
+  });
 });
