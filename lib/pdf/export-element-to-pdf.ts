@@ -15,6 +15,11 @@ import {
   paginateProgrammeTableCanvasPx,
   snapCanvasCutToBlankRow,
 } from '@/lib/pdf/page-breaks';
+import {
+  loadSelectablePdfFontBytes,
+  stampSelectableTextLayer,
+  type SelectablePageSlice,
+} from '@/lib/pdf/selectable-text';
 
 type PdfPageFormat = LetterPaperSize;
 
@@ -190,6 +195,12 @@ export type ExportElementToPdfOptions = {
   destination?: 'download' | 'blob';
   /** Optional PDF Document Information (Title, Author, Subject, …). */
   documentInfo?: PdfDocumentInfo;
+  /**
+   * When true, stamp an invisible Unicode text layer (+ URL/tel link
+   * annotations) on top of the canvas pages so readers can select/copy text.
+   * Used by Daily Programme export; letters/SIR stay image-only.
+   */
+  selectableText?: boolean;
 };
 
 async function loadImageAsDataUrl(
@@ -335,6 +346,7 @@ export async function exportElementToPdf(
     pageBackground,
     destination = 'download',
     documentInfo,
+    selectableText = false,
   } = options;
 
   const marginMm = Math.max(0, Math.min(25, rawMarginMm));
@@ -613,6 +625,7 @@ export async function exportElementToPdf(
     let pageIndex = 0;
     // We'll estimate total pages more accurately once we apply breakpoints.
     let totalPages = Math.max(1, pageCutCanvasPx.length - 1);
+    const selectablePageSlices: SelectablePageSlice[] = [];
 
     for (let cutIndex = 0; cutIndex < pageCutCanvasPx.length - 1; cutIndex++) {
       const renderedPx = pageCutCanvasPx[cutIndex] ?? 0;
@@ -691,6 +704,11 @@ export async function exportElementToPdf(
           ? topInsetMm
           : continuationTopInsetMm;
       const contentY = pageTopInsetMm + headerHeightMm;
+      selectablePageSlices.push({
+        canvasStartY: renderedPx,
+        canvasEndY: renderedPx + sliceHeightPx,
+        contentTopMm: contentY,
+      });
       doc.addImage(
         imgData,
         'PNG',
@@ -743,7 +761,37 @@ export async function exportElementToPdf(
     if (documentInfo?.producer) {
       pdfBinary = rewritePdfProducer(pdfBinary, documentInfo.producer);
     }
-    const blob = pdfBinaryStringToBlob(pdfBinary);
+
+    let blob = pdfBinaryStringToBlob(pdfBinary);
+
+    if (selectableText && selectablePageSlices.length > 0) {
+      const pdfBytes = Uint8Array.from(pdfBinary, (ch) => ch.charCodeAt(0) & 0xff);
+      const fontBytes = await loadSelectablePdfFontBytes();
+      const stamped = await stampSelectableTextLayer(
+        pdfBytes,
+        {
+          root: contentRoot,
+          canvasWidth: canvas.width,
+          canvasHeight: canvas.height,
+          contentWidthMm,
+          pageWidthMm,
+          pageHeightMm,
+          marginMm,
+          pageSlices: selectablePageSlices,
+          header:
+            hasHeader && headerHeightMm > 0
+              ? {
+                  lines: header?.lines ?? [],
+                  topMm: topInsetMm,
+                  heightMm: headerHeightMm,
+                  imageHeightMm: headerImageHeightMm,
+                }
+              : undefined,
+        },
+        fontBytes,
+      );
+      blob = new Blob([stamped], { type: 'application/pdf' });
+    }
 
     if (destination === 'blob') {
       return blob;

@@ -1046,6 +1046,7 @@ export function DailyProgramme({
         footer: { heightMm: 12, showPageNumbers: true },
         drawContinuationRule: true,
         scale: 2,
+        selectableText: true,
       });
       toast.success('PDF downloaded');
     } catch (error) {
