@@ -1032,6 +1032,7 @@ export function DailyProgramme({
       : `${t('dailyProgramme.title')}-${personLabel}`;
 
     setIsExportingPdf(true);
+    let textLayerError: unknown = null;
     try {
       await exportElementToPdf({
         element: target,
@@ -1048,15 +1049,20 @@ export function DailyProgramme({
         drawContinuationRule: true,
         scale: 2,
         selectableText: true,
+        onSelectableTextError: (error) => {
+          textLayerError = error;
+        },
       });
-      toast.success('PDF downloaded');
+      if (textLayerError) {
+        const reason =
+          textLayerError instanceof PdfFontLoadError ? ` ${textLayerError.message}` : '';
+        toast.info(`PDF downloaded, but text and phone links are not copyable.${reason}`);
+      } else {
+        toast.success('PDF downloaded');
+      }
     } catch (error) {
       console.error('Failed exporting PDF', error);
-      if (error instanceof PdfFontLoadError) {
-        toast.error(`Failed to export PDF. ${error.message}`);
-      } else {
-        toast.error('Failed to export PDF. Please try a smaller date range.');
-      }
+      toast.error('Failed to export PDF. Please try a smaller date range.');
     } finally {
       setIsExportingPdf(false);
     }

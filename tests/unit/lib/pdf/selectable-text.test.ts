@@ -50,8 +50,8 @@ describe('loadSelectablePdfFontBytes', () => {
     const loaded = await loadSelectablePdfFontBytes(fetchImpl as typeof fetch);
     expect(isFontFileBytes(loaded)).toBe(true);
     expect(fetchImpl).toHaveBeenCalledWith(
-      '/fonts/NotoSansDevanagari-Regular.ttf',
-      { redirect: 'error' },
+      '/fonts/NotoSansDevanagari-Regular.ttf?v=2',
+      { redirect: 'error', cache: 'no-cache' },
     );
   });
 

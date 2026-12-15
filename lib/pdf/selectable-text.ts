@@ -70,7 +70,11 @@ export type SelectableLineBox = {
   height: number;
 };
 
-const FONT_URL = '/fonts/NotoSansDevanagari-Regular.ttf';
+/**
+ * The query string keeps this request off the service worker's `.ttf$` route.
+ * That stale-while-revalidate cache can hold an old login page under the bare URL.
+ */
+const FONT_URL = '/fonts/NotoSansDevanagari-Regular.ttf?v=2';
 
 let cachedFontBytes: ArrayBuffer | null = null;
 
@@ -101,7 +105,7 @@ export async function loadSelectablePdfFontBytes(
   let res: Response;
   try {
     // A redirect here means auth or routing intercepted the font.
-    res = await fetchImpl(FONT_URL, { redirect: 'error' });
+    res = await fetchImpl(FONT_URL, { redirect: 'error', cache: 'no-cache' });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new PdfFontLoadError(`Could not download PDF font ${FONT_URL}: ${reason}`);

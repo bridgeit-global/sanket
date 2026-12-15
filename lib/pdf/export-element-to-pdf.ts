@@ -201,6 +201,11 @@ export type ExportElementToPdfOptions = {
    * Used by Daily Programme export; letters/SIR stay image-only.
    */
   selectableText?: boolean;
+  /**
+   * Called when the selectable text layer fails. The image-only PDF is still
+   * returned or downloaded.
+   */
+  onSelectableTextError?: (error: unknown) => void;
 };
 
 async function loadImageAsDataUrl(
@@ -347,6 +352,7 @@ export async function exportElementToPdf(
     destination = 'download',
     documentInfo,
     selectableText = false,
+    onSelectableTextError,
   } = options;
 
   const marginMm = Math.max(0, Math.min(25, rawMarginMm));
@@ -765,32 +771,37 @@ export async function exportElementToPdf(
     let blob = pdfBinaryStringToBlob(pdfBinary);
 
     if (selectableText && selectablePageSlices.length > 0) {
-      const pdfBytes = Uint8Array.from(pdfBinary, (ch) => ch.charCodeAt(0) & 0xff);
-      const fontBytes = await loadSelectablePdfFontBytes();
-      const stamped = await stampSelectableTextLayer(
-        pdfBytes,
-        {
-          root: contentRoot,
-          canvasWidth: canvas.width,
-          canvasHeight: canvas.height,
-          contentWidthMm,
-          pageWidthMm,
-          pageHeightMm,
-          marginMm,
-          pageSlices: selectablePageSlices,
-          header:
-            hasHeader && headerHeightMm > 0
-              ? {
-                  lines: header?.lines ?? [],
-                  topMm: topInsetMm,
-                  heightMm: headerHeightMm,
-                  imageHeightMm: headerImageHeightMm,
-                }
-              : undefined,
-        },
-        fontBytes,
-      );
-      blob = new Blob([stamped], { type: 'application/pdf' });
+      try {
+        const pdfBytes = Uint8Array.from(pdfBinary, (ch) => ch.charCodeAt(0) & 0xff);
+        const fontBytes = await loadSelectablePdfFontBytes();
+        const stamped = await stampSelectableTextLayer(
+          pdfBytes,
+          {
+            root: contentRoot,
+            canvasWidth: canvas.width,
+            canvasHeight: canvas.height,
+            contentWidthMm,
+            pageWidthMm,
+            pageHeightMm,
+            marginMm,
+            pageSlices: selectablePageSlices,
+            header:
+              hasHeader && headerHeightMm > 0
+                ? {
+                    lines: header?.lines ?? [],
+                    topMm: topInsetMm,
+                    heightMm: headerHeightMm,
+                    imageHeightMm: headerImageHeightMm,
+                  }
+                : undefined,
+          },
+          fontBytes,
+        );
+        blob = new Blob([stamped], { type: 'application/pdf' });
+      } catch (error) {
+        console.error('Selectable PDF text layer failed; exporting image-only PDF', error);
+        onSelectableTextError?.(error);
+      }
     }
 
     if (destination === 'blob') {
