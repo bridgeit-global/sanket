@@ -6,6 +6,10 @@ import { PDFDocument } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 import {
+  PdfFontLoadError,
+  clearSelectablePdfFontCache,
+  isFontFileBytes,
+  loadSelectablePdfFontBytes,
   sanitizePdfText,
   stampSelectableLineBoxes,
 } from '@/lib/pdf/selectable-text';
@@ -31,6 +35,55 @@ function inflatePdfStreams(pdfBytes: Uint8Array): string {
   }
   return parts.join('\n');
 }
+
+function readFontArrayBuffer(): ArrayBuffer {
+  const file = readFileSync(FONT_PATH);
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+}
+
+describe('loadSelectablePdfFontBytes', () => {
+  beforeEach(() => clearSelectablePdfFontCache());
+
+  it('returns the font when the response is a real TTF', async () => {
+    const fontBytes = readFontArrayBuffer();
+    const fetchImpl = vi.fn(async () => new Response(fontBytes, { status: 200 }));
+    const loaded = await loadSelectablePdfFontBytes(fetchImpl as typeof fetch);
+    expect(isFontFileBytes(loaded)).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      '/fonts/NotoSansDevanagari-Regular.ttf',
+      { redirect: 'error' },
+    );
+  });
+
+  it('rejects a 200 HTML login page before pdf-lib sees it', async () => {
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response('<!doctype html><title>Login</title>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        }),
+    );
+    await expect(
+      loadSelectablePdfFontBytes(fetchImpl as typeof fetch),
+    ).rejects.toThrow(/returned text\/html.*instead of a font file/);
+  });
+
+  it('turns a blocked redirect into a PdfFontLoadError', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await expect(
+      loadSelectablePdfFontBytes(fetchImpl as typeof fetch),
+    ).rejects.toBeInstanceOf(PdfFontLoadError);
+  });
+
+  it('rejects non-OK responses', async () => {
+    const fetchImpl = vi.fn(async () => new Response('nope', { status: 404 }));
+    await expect(
+      loadSelectablePdfFontBytes(fetchImpl as typeof fetch),
+    ).rejects.toThrow(/HTTP 404/);
+  });
+});
 
 describe('sanitizePdfText', () => {
   it('strips emoji while keeping Devanagari and Latin', () => {

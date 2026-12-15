@@ -47,6 +47,7 @@ import {
   type DailyProgrammePerson,
 } from '@/lib/daily-programme/persons';
 import { exportElementToPdf } from '@/lib/pdf/export-element-to-pdf';
+import { PdfFontLoadError } from '@/lib/pdf/selectable-text';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   closestCenter,
@@ -1051,7 +1052,11 @@ export function DailyProgramme({
       toast.success('PDF downloaded');
     } catch (error) {
       console.error('Failed exporting PDF', error);
-      toast.error('Failed to export PDF. Please try a smaller date range.');
+      if (error instanceof PdfFontLoadError) {
+        toast.error(`Failed to export PDF. ${error.message}`);
+      } else {
+        toast.error('Failed to export PDF. Please try a smaller date range.');
+      }
     } finally {
       setIsExportingPdf(false);
     }

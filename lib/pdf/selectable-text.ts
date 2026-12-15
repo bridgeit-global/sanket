@@ -74,16 +74,53 @@ const FONT_URL = '/fonts/NotoSansDevanagari-Regular.ttf';
 
 let cachedFontBytes: ArrayBuffer | null = null;
 
+/** The PDF text-layer font could not be loaded as a real font file. */
+export class PdfFontLoadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PdfFontLoadError';
+  }
+}
+
+/** True for TrueType, OpenType (CFF), and TrueType collection signatures. */
+export function isFontFileBytes(bytes: ArrayBuffer): boolean {
+  if (bytes.byteLength < 4) return false;
+  const head = new Uint8Array(bytes, 0, 4);
+  const tag = String.fromCharCode(head[0]!, head[1]!, head[2]!, head[3]!);
+  const isTrueType =
+    head[0] === 0x00 && head[1] === 0x01 && head[2] === 0x00 && head[3] === 0x00;
+  return isTrueType || tag === 'true' || tag === 'OTTO' || tag === 'ttcf';
+}
+
 /** Load the selectable-text TTF once per session (browser fetch). */
 export async function loadSelectablePdfFontBytes(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ArrayBuffer> {
   if (cachedFontBytes) return cachedFontBytes.slice(0);
-  const res = await fetchImpl(FONT_URL);
-  if (!res.ok) {
-    throw new Error(`Failed to load PDF font (${res.status}): ${FONT_URL}`);
+
+  let res: Response;
+  try {
+    // A redirect here means auth or routing intercepted the font.
+    res = await fetchImpl(FONT_URL, { redirect: 'error' });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new PdfFontLoadError(`Could not download PDF font ${FONT_URL}: ${reason}`);
   }
-  cachedFontBytes = await res.arrayBuffer();
+  if (!res.ok) {
+    throw new PdfFontLoadError(
+      `Could not download PDF font ${FONT_URL} (HTTP ${res.status})`,
+    );
+  }
+
+  const bytes = await res.arrayBuffer();
+  if (!isFontFileBytes(bytes)) {
+    const type = res.headers.get('content-type') ?? 'unknown type';
+    throw new PdfFontLoadError(
+      `PDF font ${FONT_URL} returned ${type} instead of a font file`,
+    );
+  }
+
+  cachedFontBytes = bytes;
   return cachedFontBytes.slice(0);
 }
 

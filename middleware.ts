@@ -22,6 +22,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // PDF export fonts are fetched by client code; an auth redirect returns HTML
+  // that pdf-lib cannot embed.
+  if (pathname.startsWith('/fonts/')) {
+    return NextResponse.next();
+  }
+
   /*
    * Playwright starts the dev server and requires a 200 status to
    * begin the tests, so this ensures that the tests can start
@@ -172,6 +178,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico, sitemap.xml, robots.txt (metadata files)
      */
-    '/((?!_next/static|_next/image|favicon.ico|favicon/|sw.js|workbox-|serwist-|pdf\\.worker\\.min\\.mjs|sitemap.xml|robots.txt).*)',
+    '/((?!_next/static|_next/image|favicon.ico|favicon/|fonts/|sw.js|workbox-|serwist-|pdf\\.worker\\.min\\.mjs|sitemap.xml|robots.txt).*)',
   ],
 };
