@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { hasLetterComposerSessionAccess } from '@/lib/letters/letter-composer-access';
 import { NextResponse } from 'next/server';
 import { auth } from '@/app/(auth)/auth';
 import { isUserAdmin } from '@/lib/db/cadre-queries';
@@ -18,7 +19,7 @@ export async function GET(
   try {
     const session = await auth();
     const modules = (session?.user?.modules as string[]) || [];
-    if (!session?.user || !modules.includes('letter-generation')) {
+    if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -45,7 +46,7 @@ export async function PUT(
   try {
     const session = await auth();
     const modules = (session?.user?.modules as string[]) || [];
-    if (!session?.user || !modules.includes('letter-generation')) {
+    if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -108,7 +109,7 @@ export async function DELETE(
   try {
     const session = await auth();
     const modules = (session?.user?.modules as string[]) || [];
-    if (!session?.user || !modules.includes('letter-generation')) {
+    if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

@@ -17,6 +17,7 @@ import {
   parseReference,
 } from '@/lib/letters/reference-sequence';
 import { resolveLetterPaperSize } from '@/lib/letters/paper-size';
+import { hasLetterComposerSessionAccess } from '@/lib/letters/letter-composer-access';
 
 function replaceReferenceInHtml(
   html: string,
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     const modules = (session?.user?.modules as string[]) || [];
-    if (!session?.user || !modules.includes('letter-generation')) {
+    if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -51,7 +52,6 @@ export async function GET(request: NextRequest) {
       searchParams.get('beneficiaryServiceId') || undefined;
     const govFollowUpMatterId =
       searchParams.get('govFollowUpMatterId') || undefined;
-
     if (govFollowUpMatterId) {
       const matter = await getGovFollowUpMatterById(govFollowUpMatterId);
       if (!matter) {
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
   try {
     const session = await auth();
     const modules = (session?.user?.modules as string[]) || [];
-    if (!session?.user || !modules.includes('letter-generation')) {
+    if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

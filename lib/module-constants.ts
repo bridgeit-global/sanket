@@ -152,6 +152,16 @@ export const ALL_MODULES: ModuleDefinition[] = [
     hideFromNav: true,
   },
   {
+    key: 'draft-letters',
+    label: 'Draft Letters',
+    description:
+      'All-purpose letter generation — same letter types, paper sizes, and templates as service letters, without a beneficiary',
+    route: '/modules/draft-letters',
+    icon: 'FilePenLine',
+    category: 'mla-office',
+    defaultRoles: ['admin', 'operator', 'back-office'],
+  },
+  {
     key: 'projects',
     label: 'Projects',
     description: 'Track and manage constituency projects',
@@ -249,6 +259,7 @@ export const MODULE_DISPLAY_ORDER = [
   'inward',
   'outward',
   'letter-generation',
+  'draft-letters',
   'voting-participation',
   'job-fair',
   'chat',
@@ -318,6 +329,7 @@ export const MODULE_KEYS = {
   INWARD: 'inward',
   OUTWARD: 'outward',
   LETTER_GENERATION: 'letter-generation',
+  DRAFT_LETTERS: 'draft-letters',
   PROJECTS: 'projects',
   ADM: 'adm',
   GOV_FOLLOW_UP: 'gov-follow-up',

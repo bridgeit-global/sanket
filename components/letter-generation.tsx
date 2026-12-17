@@ -828,21 +828,26 @@ function resolveSalutation(locale: LetterLocale, gender: PersonGender): string {
 
 function FieldGroup({
   label,
+  serialNo,
   children,
   className,
   required,
   error,
 }: {
   label: string;
+  /** When set, shows FRD-style numbering (e.g. "4. Outward no.") */
+  serialNo?: number;
   children: React.ReactNode;
   className?: string;
   required?: boolean;
   error?: string;
 }) {
+  const displayLabel =
+    serialNo != null ? `${serialNo}. ${label}` : label;
   return (
     <div className={className}>
       <Label className="mb-1.5 block text-sm">
-        {label}
+        {displayLabel}
         {required ? ' *' : null}
       </Label>
       {children}
@@ -1652,6 +1657,8 @@ function letterLocaleForType(
 
 export function LetterGeneration({
   isAdmin = false,
+  standalone = false,
+  clientOnly = false,
   beneficiaryServiceId,
   govFollowUpMatterId,
   govFollowUpPrefill,
@@ -1663,6 +1670,10 @@ export function LetterGeneration({
   service,
 }: {
   isAdmin?: boolean;
+  /** All-purpose composer: no beneficiary service (Draft Letters module). */
+  standalone?: boolean;
+  /** Preview and masters only — do not save letters, addresses, or outward to the DB. */
+  clientOnly?: boolean;
   beneficiaryServiceId?: string;
   govFollowUpMatterId?: string;
   govFollowUpPrefill?: GovFollowUpLetterPrefill;
@@ -1703,7 +1714,10 @@ export function LetterGeneration({
   );
   /** True once service has a linked type, or operator chose General Letter. */
   const [letterTypeReady, setLetterTypeReady] = useState(
-    () => Boolean(linkedLetterType) || Boolean(govFollowUpMatterId),
+  () =>
+    Boolean(linkedLetterType) ||
+    Boolean(govFollowUpMatterId) ||
+    Boolean(standalone),
   );
   const [letterTypeOptions, setLetterTypeOptions] = useState<LetterTypeOption[]>(
     [],
@@ -3286,7 +3300,11 @@ export function LetterGeneration({
   };
 
   useEffect(() => {
-    void refreshSavedLetters();
+    if (!clientOnly) {
+      void refreshSavedLetters();
+    } else {
+      setSavedLettersFetched(true);
+    }
     void refreshLetterMasters();
     void refreshLetterTypes();
     void refreshAddresses();
@@ -4674,6 +4692,9 @@ export function LetterGeneration({
   };
 
   persistLetterDraftRef.current = async (options) => {
+    if (clientOnly) {
+      return null;
+    }
     const begin = async (): Promise<SavedLetterRow | null> => {
       const current = draftPayloadRef.current;
       if (!current?.letterType || !current.title || !current.renderedHtml) return null;
@@ -4788,6 +4809,10 @@ export function LetterGeneration({
     requireAllFields?: boolean;
     selectSaved?: boolean;
   }) => {
+    if (clientOnly) {
+      toast.info(t('letterGeneration.clientOnly.noPersistence'));
+      return null;
+    }
     const requireAllFields = options?.requireAllFields ?? false;
     const selectSaved = options?.selectSaved !== false;
     if (requireAllFields) {
@@ -6018,12 +6043,14 @@ export function LetterGeneration({
     // Beneficiary flow: document type is selectable only for general letters.
     const canSelectDocumentType =
       !lockFixedFields || formTab === 'general';
+    const sr = (n: number) => (clientOnly ? n : undefined);
 
     return (
     <>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
         <FieldGroup
           label={lt('letterGeneration.fields.referencePrefix')}
+          serialNo={sr(4)}
           required
           error={fieldErrors.referencePrefix}
         >
@@ -6066,6 +6093,7 @@ export function LetterGeneration({
         </FieldGroup>
         <FieldGroup
           label={lt('letterGeneration.fields.referenceNo')}
+          serialNo={sr(5)}
           required
           error={fieldErrors.referenceNo}
         >
@@ -6102,6 +6130,7 @@ export function LetterGeneration({
         </FieldGroup>
         <FieldGroup
           label={lt('letterGeneration.fields.date')}
+          serialNo={sr(6)}
           required
           error={fieldErrors.date}
         >
@@ -6126,11 +6155,86 @@ export function LetterGeneration({
     );
   };
 
+  const renderHoistedCommonFieldsForClientOnly = () => {
+    if (!clientOnly) return null;
+    const bag = {
+      generalFields,
+      feesFields,
+      schoolAdmissionFields,
+      collegeAdmissionFields,
+      schoolTransferFields,
+      rationFields,
+      incomeFields,
+      domicileFields,
+      birthCertificateFields,
+      medicalAssistanceFields,
+      sanjayGandhiNiradharFields,
+      wardFields,
+    };
+    const base = resolveLetterFormBase(activeTab);
+    switch (base) {
+      case 'general':
+        return renderCommonFields(generalFields, setGeneralFields);
+      case 'fees':
+        return renderCommonFields(feesFields, setFeesFields);
+      case 'school-admission':
+        return renderCommonFields(
+          schoolAdmissionFields,
+          setSchoolAdmissionFields,
+        );
+      case 'college-admission':
+        return renderCommonFields(
+          collegeAdmissionFields,
+          setCollegeAdmissionFields,
+        );
+      case 'school-transfer':
+        return renderCommonFields(
+          schoolTransferFields,
+          setSchoolTransferFields,
+        );
+      case 'income':
+        return renderCommonFields(incomeFields, setIncomeFields);
+      case 'domicile':
+      case 'identity':
+        return renderCommonFields(domicileFields, setDomicileFields);
+      case 'qr-birth-certificate':
+        return renderCommonFields(
+          birthCertificateFields,
+          setBirthCertificateFields,
+        );
+      case 'medical-assistance':
+        return renderCommonFields(
+          medicalAssistanceFields,
+          setMedicalAssistanceFields,
+        );
+      case 'sanjay-gandhi-niradhar':
+        return renderCommonFields(
+          sanjayGandhiNiradharFields,
+          setSanjayGandhiNiradharFields,
+        );
+      case 'ward':
+        return renderCommonFields(wardFields, setWardFields);
+      default:
+        if (isRationLetterType(base)) {
+          return renderCommonFields(rationFields, setRationFields);
+        }
+        return renderCommonFields(generalFields, setGeneralFields);
+    }
+  };
+
   return (
     <div className="flex min-w-0 flex-col gap-4 md:gap-6">
       <ModulePageHeader
-        title={t('letterGeneration.title')}
-        description={t('letterGeneration.description')}
+        title={
+          standalone
+            ? t('modules.draftLetters.label')
+            : t('letterGeneration.title')
+        }
+        description={
+          standalone
+            ? t('modules.draftLetters.description')
+            : t('letterGeneration.description')
+        }
       />
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button variant="outline" asChild className="h-10 w-full sm:w-auto">
@@ -6443,86 +6547,129 @@ export function LetterGeneration({
                 </Card>
               ) : (
                 <>
-              <div className="grid w-full max-w-3xl grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
-                <FieldGroup label={lt('letterGeneration.fields.letterType')}>
-                  {lockFixedFields ? (
-                    <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">
-                      {resolveTypeLabel(activeTab)}
-                    </div>
-                  ) : (
-                    <Combobox
-                      value={activeTab}
-                      onValueChange={(value) => {
-                        if (!value) return;
-                        setActiveTab(value);
-                        setLetterTypeReady(true);
-                      }}
-                      options={followUpLetterTypeOptions}
-                      placeholder={lt(
-                        'letterGeneration.placeholders.letterType',
-                      )}
-                      aria-required
-                    />
-                  )}
-                </FieldGroup>
-                {generalLetterForm ? (
-                  <FieldGroup label={lt('letterGeneration.fields.letterLanguage')}>
-                    <Select
-                      value={letterLocale}
-                      onValueChange={(value: LetterLocale) => {
-                        if (value !== 'en' && value !== 'mr') return;
-                        setLetterLocale(value);
-                      }}
-                    >
-                      <SelectTrigger className="h-10">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="mr">
-                          {lt('letterGeneration.letterLanguage.mr')}
-                        </SelectItem>
-                        <SelectItem value="en">
-                          {lt('letterGeneration.letterLanguage.en')}
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
+              {(() => {
+                const hs = (n: number) => (clientOnly ? n : undefined);
+                const letterTypeField = (
+                  <FieldGroup
+                    label={lt('letterGeneration.fields.letterType')}
+                    serialNo={hs(1)}
+                  >
+                    {lockFixedFields ? (
+                      <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm font-medium">
+                        {resolveTypeLabel(activeTab)}
+                      </div>
+                    ) : (
+                      <Combobox
+                        value={activeTab}
+                        onValueChange={(value) => {
+                          if (!value) return;
+                          setActiveTab(value);
+                          setLetterTypeReady(true);
+                        }}
+                        options={followUpLetterTypeOptions}
+                        placeholder={lt(
+                          'letterGeneration.placeholders.letterType',
+                        )}
+                        aria-required
+                      />
+                    )}
                   </FieldGroup>
-                ) : null}
-                {formTab === 'general' || isRationLetterPaperType(formTab) ? (
-                  <FieldGroup label={lt('letterGeneration.fields.paperSize')}>
-                    <Select
-                      value={paperSizeDraft}
-                      onValueChange={(value: LetterPaperSize) =>
-                        setPaperSizeDraft(value)
-                      }
+                );
+                const languageField =
+                  generalLetterForm ? (
+                    <FieldGroup
+                      label={lt('letterGeneration.fields.letterLanguage')}
+                      serialNo={hs(2)}
                     >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {getAllowedLetterPaperSizes(formTab).map((size) => (
-                          <SelectItem key={size} value={size}>
-                            {t(`letterGeneration.paperSize.options.${size}`)}
+                      <Select
+                        value={letterLocale}
+                        onValueChange={(value: LetterLocale) => {
+                          if (value !== 'en' && value !== 'mr') return;
+                          setLetterLocale(value);
+                        }}
+                      >
+                        <SelectTrigger className="h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="mr">
+                            {lt('letterGeneration.letterLanguage.mr')}
                           </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FieldGroup>
-                ) : null}
-                {mastersForActive.length > 1 ? (
-                  <FieldGroup label={t('letterGeneration.templates.selectTemplate')}>
-                    <Combobox
-                      value={activeLetterMaster?.id ?? undefined}
-                      onValueChange={setSelectedLetterMasterId}
-                      disabled={letterMastersLoading}
-                      options={letterMasterComboboxOptions}
-                      placeholder={t(
-                        'letterGeneration.templates.selectTemplatePlaceholder',
-                      )}
-                    />
-                  </FieldGroup>
-                ) : null}
-              </div>
+                          <SelectItem value="en">
+                            {lt('letterGeneration.letterLanguage.en')}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FieldGroup>
+                  ) : null;
+                const templateField =
+                  mastersForActive.length > (clientOnly ? 0 : 1) ? (
+                    <FieldGroup
+                      label={t('letterGeneration.templates.selectTemplate')}
+                      serialNo={hs(3)}
+                    >
+                      <Combobox
+                        value={activeLetterMaster?.id ?? undefined}
+                        onValueChange={setSelectedLetterMasterId}
+                        disabled={letterMastersLoading}
+                        options={letterMasterComboboxOptions}
+                        placeholder={t(
+                          'letterGeneration.templates.selectTemplatePlaceholder',
+                        )}
+                      />
+                    </FieldGroup>
+                  ) : null;
+                const paperField =
+                  formTab === 'general' || isRationLetterPaperType(formTab) ? (
+                    <FieldGroup
+                      label={lt('letterGeneration.fields.paperSize')}
+                      serialNo={hs(7)}
+                    >
+                      <Select
+                        value={paperSizeDraft}
+                        onValueChange={(value: LetterPaperSize) =>
+                          setPaperSizeDraft(value)
+                        }
+                      >
+                        <SelectTrigger className="h-10">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {getAllowedLetterPaperSizes(formTab).map((size) => (
+                            <SelectItem key={size} value={size}>
+                              {t(`letterGeneration.paperSize.options.${size}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FieldGroup>
+                  ) : null;
+
+                if (clientOnly) {
+                  return (
+                    <div className="mb-6 w-full max-w-3xl space-y-4">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
+                        {letterTypeField}
+                        {languageField}
+                        {templateField}
+                      </div>
+                      {renderHoistedCommonFieldsForClientOnly()}
+                      {paperField ? (
+                        <div className="max-w-sm">{paperField}</div>
+                      ) : null}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid w-full max-w-3xl grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
+                    {letterTypeField}
+                    {languageField}
+                    {paperField}
+                    {templateField}
+                  </div>
+                );
+              })()}
 
               <div className="mt-6 grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
                 <Card className="min-w-0">
@@ -6536,7 +6683,9 @@ export function LetterGeneration({
                   </CardHeader>
                   <CardContent className="min-w-0 p-4 pt-0 sm:p-6 sm:pt-0">
                     <TabsContent value="general" className="mt-0 space-y-4">
-                      {renderCommonFields(generalFields, setGeneralFields)}
+                      {!clientOnly
+                        ? renderCommonFields(generalFields, setGeneralFields)
+                        : null}
                       <div>
                         {secondaryToOpen ? null : (
                           <Label className="mb-1.5 block text-sm">
@@ -7021,7 +7170,9 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="fees" className="mt-0 space-y-4">
-                      {renderCommonFields(feesFields, setFeesFields)}
+                      {!clientOnly
+                        ? renderCommonFields(feesFields, setFeesFields)
+                        : null}
                       <LetterAddressField
                         label={letterLocale === 'mr' ? 'संस्था पत्ता' : 'Institute Address'}
                         addressType={addressTypeForField('school')}
@@ -7111,7 +7262,12 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="school-admission" className="mt-0 space-y-4">
-                      {renderCommonFields(schoolAdmissionFields, setSchoolAdmissionFields)}
+                      {!clientOnly
+                        ? renderCommonFields(
+                            schoolAdmissionFields,
+                            setSchoolAdmissionFields,
+                          )
+                        : null}
                       <LetterAddressField
                         label={letterLocale === 'mr' ? 'संस्था पत्ता' : 'Institute Address'}
                         addressType={addressTypeForField('school')}
@@ -7280,7 +7436,12 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="college-admission" className="mt-0 space-y-4">
-                      {renderCommonFields(collegeAdmissionFields, setCollegeAdmissionFields)}
+                      {!clientOnly
+                        ? renderCommonFields(
+                            collegeAdmissionFields,
+                            setCollegeAdmissionFields,
+                          )
+                        : null}
                       <LetterAddressField
                         label={letterLocale === 'mr' ? 'महाविद्यालय पत्ता' : 'College Address'}
                         addressType={addressTypeForField('school')}
@@ -7447,7 +7608,12 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="school-transfer" className="mt-0 space-y-4">
-                      {renderCommonFields(schoolTransferFields, setSchoolTransferFields)}
+                      {!clientOnly
+                        ? renderCommonFields(
+                            schoolTransferFields,
+                            setSchoolTransferFields,
+                          )
+                        : null}
                       <LetterAddressField
                         label={letterLocale === 'mr' ? 'संस्था पत्ता' : 'Institute Address'}
                         addressType={addressTypeForField('school')}
@@ -7678,7 +7844,9 @@ export function LetterGeneration({
                       ] as const
                     ).map((rationType) => (
                       <TabsContent key={rationType} value={rationType} className="mt-0 space-y-4">
-                        {renderCommonFields(rationFields, setRationFields)}
+                        {!clientOnly
+                          ? renderCommonFields(rationFields, setRationFields)
+                          : null}
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                           <FieldGroup label={lt('letterGeneration.fields.gender')} required>
                             <Select
@@ -8052,7 +8220,9 @@ export function LetterGeneration({
                     ))}
 
                     <TabsContent value="income" className="mt-0 space-y-4">
-                      {renderCommonFields(incomeFields, setIncomeFields)}
+                      {!clientOnly
+                        ? renderCommonFields(incomeFields, setIncomeFields)
+                        : null}
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                         <FieldGroup label={lt('letterGeneration.fields.gender')} required>
                           <Select
@@ -8244,7 +8414,9 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="domicile" className="mt-0 space-y-4">
-                      {renderCommonFields(domicileFields, setDomicileFields)}
+                      {!clientOnly
+                        ? renderCommonFields(domicileFields, setDomicileFields)
+                        : null}
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                         <FieldGroup label={lt('letterGeneration.fields.gender')} required>
                           <Select
@@ -8434,7 +8606,12 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="qr-birth-certificate" className="mt-0 space-y-4">
-                      {renderCommonFields(birthCertificateFields, setBirthCertificateFields)}
+                      {!clientOnly
+                        ? renderCommonFields(
+                            birthCertificateFields,
+                            setBirthCertificateFields,
+                          )
+                        : null}
                       <LetterAddressField
                         label={lt('letterGeneration.fields.officeAddress')}
                         addressType={addressTypeForField('office')}
@@ -8644,7 +8821,12 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="medical-assistance" className="mt-0 space-y-4">
-                      {renderCommonFields(medicalAssistanceFields, setMedicalAssistanceFields)}
+                      {!clientOnly
+                        ? renderCommonFields(
+                            medicalAssistanceFields,
+                            setMedicalAssistanceFields,
+                          )
+                        : null}
                       <LetterAddressField
                         label={lt('letterGeneration.fields.hospitalAddress')}
                         addressType={addressTypeForField('school')}
@@ -8883,10 +9065,12 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="sanjay-gandhi-niradhar" className="mt-0 space-y-4">
-                      {renderCommonFields(
-                        sanjayGandhiNiradharFields,
-                        setSanjayGandhiNiradharFields,
-                      )}
+                      {!clientOnly
+                        ? renderCommonFields(
+                            sanjayGandhiNiradharFields,
+                            setSanjayGandhiNiradharFields,
+                          )
+                        : null}
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                         <FieldGroup label={lt('letterGeneration.fields.gender')} required>
                           <Select
@@ -9093,7 +9277,9 @@ export function LetterGeneration({
                     </TabsContent>
 
                     <TabsContent value="ward" className="mt-0 space-y-4">
-                      {renderCommonFields(wardFields, setWardFields)}
+                      {!clientOnly
+                        ? renderCommonFields(wardFields, setWardFields)
+                        : null}
                       {wardIssueLocked ? null : (
                       <FieldGroup
                         label={lt('letterGeneration.fields.issueType')}
@@ -9393,6 +9579,7 @@ export function LetterGeneration({
                           {t('letterGeneration.clearAll')}
                         </TooltipContent>
                       </Tooltip>
+                      {!clientOnly ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex">
@@ -9425,7 +9612,8 @@ export function LetterGeneration({
                           {t('letterGeneration.savedLetters.saveDraft')}
                         </TooltipContent>
                       </Tooltip>
-                      {editingSavedLetter ? (
+                      ) : null}
+                      {editingSavedLetter && !clientOnly ? (
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="inline-flex">
@@ -9460,7 +9648,7 @@ export function LetterGeneration({
                           </TooltipContent>
                         </Tooltip>
                       ) : null}
-                      {showComposerVerification ? (
+                      {showComposerVerification && !clientOnly ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex">
@@ -9494,7 +9682,7 @@ export function LetterGeneration({
                         </TooltipContent>
                       </Tooltip>
                       ) : null}
-                      {showComposerSubmit ? (
+                      {showComposerSubmit && !clientOnly ? (
                       <Button
                         type="button"
                         className="h-10 w-full sm:w-auto"
@@ -9535,6 +9723,7 @@ export function LetterGeneration({
         )}
       </Card>
 
+      {!clientOnly ? (
       <Card>
         <CardHeader className="p-4 sm:p-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
@@ -10127,6 +10316,13 @@ export function LetterGeneration({
           )}
         </CardContent>
       </Card>
+      ) : null}
+
+      {clientOnly ? (
+        <p className="text-sm text-muted-foreground">
+          {t('letterGeneration.clientOnly.hint')}
+        </p>
+      ) : null}
 
       <Dialog
         open={livePreviewFullscreen}

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { hasLetterComposerSessionAccess } from '@/lib/letters/letter-composer-access';
 import { auth } from '@/app/(auth)/auth';
 import { isUserAdmin } from '@/lib/db/cadre-queries';
 import {
@@ -19,7 +20,11 @@ async function letterPageUrl(letter: Letter): Promise<string> {
     params.set('govFollowUpMatterId', letter.govFollowUpMatterId);
   } else {
     const matter = await findMatterByLetterId(letter.id);
-    if (matter) params.set('govFollowUpMatterId', matter.id);
+    if (matter) {
+      params.set('govFollowUpMatterId', matter.id);
+      return `/modules/letter-generation?${params.toString()}`;
+    }
+    return `/modules/draft-letters?letterId=${encodeURIComponent(letter.id)}`;
   }
   return `/modules/letter-generation?${params.toString()}`;
 }
@@ -59,7 +64,7 @@ export async function POST(
   try {
     const session = await auth();
     const modules = (session?.user?.modules as string[]) || [];
-    if (!session?.user || !modules.includes('letter-generation')) {
+    if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

@@ -9,20 +9,22 @@ import {
 import { normalizeReferencePrefix } from '@/lib/letters/reference-sequence';
 
 async function canReadDocumentTypes(userId: string): Promise<boolean> {
-  const [letter, outward, inward] = await Promise.all([
+  const [letter, draftLetters, outward, inward] = await Promise.all([
     hasModuleAccess(userId, 'letter-generation'),
+    hasModuleAccess(userId, 'draft-letters'),
     hasModuleAccess(userId, 'outward'),
     hasModuleAccess(userId, 'inward'),
   ]);
-  return letter || outward || inward;
+  return letter || draftLetters || outward || inward;
 }
 
 async function canWriteDocumentTypes(userId: string): Promise<boolean> {
-  const [letter, outward] = await Promise.all([
+  const [letter, draftLetters, outward] = await Promise.all([
     hasModuleAccess(userId, 'letter-generation'),
+    hasModuleAccess(userId, 'draft-letters'),
     hasModuleAccess(userId, 'outward'),
   ]);
-  return letter || outward;
+  return letter || draftLetters || outward;
 }
 
 export async function GET(request: NextRequest) {

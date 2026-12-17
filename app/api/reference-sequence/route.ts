@@ -6,6 +6,7 @@ import {
   peekDocumentTypeSequence,
   getDocumentTypeByCode,
 } from '@/lib/db/queries';
+import { hasLetterOrOutwardComposerAccess } from '@/lib/letters/letter-composer-access';
 import {
   formatReference,
   normalizeReferencePrefix,
@@ -18,11 +19,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const [hasLetter, hasOutward] = await Promise.all([
-      hasModuleAccess(session.user.id, 'letter-generation'),
+    const [hasComposer, hasOutward] = await Promise.all([
+      hasLetterOrOutwardComposerAccess(session.user.id),
       hasModuleAccess(session.user.id, 'outward'),
     ]);
-    if (!hasLetter && !hasOutward) {
+    if (!hasComposer && !hasOutward) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

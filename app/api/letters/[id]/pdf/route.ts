@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { hasLetterComposerSessionAccess } from '@/lib/letters/letter-composer-access';
 import { auth } from '@/app/(auth)/auth';
 import {
   getLetterById,
@@ -17,7 +18,7 @@ import { supabase } from '@/lib/supabase/server';
 async function requireLetterGenerationAccess() {
   const session = await auth();
   const modules = (session?.user?.modules as string[]) || [];
-  if (!session?.user || !modules.includes('letter-generation')) {
+  if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
     return null;
   }
   return session;

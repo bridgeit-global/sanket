@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { hasLetterComposerSessionAccess } from '@/lib/letters/letter-composer-access';
 import { NextResponse } from 'next/server';
 import { auth } from '@/app/(auth)/auth';
 import {
@@ -11,7 +12,7 @@ import {
 async function requireLetterGenerationAccess() {
   const session = await auth();
   const modules = (session?.user?.modules as string[]) || [];
-  if (!session?.user || !modules.includes('letter-generation')) {
+  if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
     return null;
   }
   return session;

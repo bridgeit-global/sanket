@@ -4782,10 +4782,13 @@ export async function getLetters({
   limit = 50,
   beneficiaryServiceId,
   govFollowUpMatterId,
+  standaloneOnly,
 }: {
   limit?: number;
   beneficiaryServiceId?: string;
   govFollowUpMatterId?: string;
+  /** Letters with no beneficiary service and no gov follow-up matter. */
+  standaloneOnly?: boolean;
 } = {}): Promise<Array<Letter>> {
   try {
     let query = supabase
@@ -4798,6 +4801,11 @@ export async function getLetters({
     }
     if (govFollowUpMatterId) {
       query = query.eq('gov_follow_up_matter_id', govFollowUpMatterId);
+    }
+    if (standaloneOnly) {
+      query = query
+        .is('beneficiary_service_id', null)
+        .is('gov_follow_up_matter_id', null);
     }
     const { data, error } = await query;
     throwOnSupabaseError(error, 'Failed to get letters');

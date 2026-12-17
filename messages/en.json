@@ -121,6 +121,10 @@
       "label": "Letter Generation",
       "description": "Generate official letters in PDF format"
     },
+    "draftLetters": {
+      "label": "Draft Letters",
+      "description": "Full letter generation (all types, A4/A5/B5, templates, live preview) without beneficiary — not saved to the database yet"
+    },
     "votingParticipation": {
       "label": "Voting Participation",
       "description": "Mark and track voting participation for elections"
@@ -719,6 +723,10 @@
   "letterGeneration": {
     "title": "Letter Generation",
     "description": "Fill in the details manually and generate official letters as PDF.",
+    "clientOnly": {
+      "hint": "Draft preview only — nothing is stored in the database. Use fields 1–7 in order, then complete the letter form and live preview.",
+      "noPersistence": "Database save is turned off for Draft Letters."
+    },
     "backToBeneficiary": "Back to Beneficiary",
     "backToFollowUp": "Back to follow-up",
     "followUpInfo": {
