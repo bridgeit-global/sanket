@@ -655,7 +655,7 @@ export function RegisterModule({
   };
 
   const heading = type === 'inward' ? t('register.inward') : t('register.outward');
-  const labelFromTo = t('forms.fromTo');
+  const labelFromTo = type === 'inward' ? t('register.from') : t('register.to');
 
   const dispatcherOptions: ComboboxOption[] = dispatchers.map((name) => ({
     value: name,
@@ -1551,7 +1551,7 @@ export function RegisterModule({
               <div className="space-y-2 md:col-span-2">
                 <LimitedFormField
                   id="edit-fromTo"
-                  label={editingEntry?.type === 'inward' ? 'From' : 'To'}
+                  label={editingEntry?.type === 'inward' ? t('register.from') : t('register.to')}
                   value={form.fromTo}
                   maxLength={REGISTER_ENTRY_FIELD_LIMITS.fromTo}
                   error={formErrors.fromTo}

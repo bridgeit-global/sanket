@@ -203,7 +203,9 @@
     "assignedPersonPlaceholder": "हाताळणाऱ्या व्यक्तीचे नाव",
     "assignedPhonePlaceholder": "१० अंकी मोबाइल क्रमांक",
     "remark": "शेरा",
-    "remarkPlaceholder": "शेरा निवडा किंवा टाईप करा..."
+    "remarkPlaceholder": "शेरा निवडा किंवा टाईप करा...",
+    "from": "कडून",
+    "to": "प्रति"
   },
   "sir": {
     "title": "एसआयआर",

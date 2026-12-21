@@ -203,7 +203,9 @@
     "assignedPersonPlaceholder": "Name of the person handling this",
     "assignedPhonePlaceholder": "10-digit mobile number",
     "remark": "Remark",
-    "remarkPlaceholder": "Select or type remark..."
+    "remarkPlaceholder": "Select or type remark...",
+    "from": "From",
+    "to": "To"
   },
   "sir": {
     "title": "Voter Roll - 2024",
