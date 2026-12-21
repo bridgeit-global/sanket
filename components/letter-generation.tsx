@@ -1710,7 +1710,7 @@ export function LetterGeneration({
   /** Invalidates in-flight person-name Marathi transliteration when the operator edits. */
   const nameTranslateReqIdRef = useRef<Record<string, number>>({});
   const [activeTab, setActiveTab] = useState<string>(
-    () => linkedLetterType ?? 'general',
+    () => (clientOnly ? 'general' : (linkedLetterType ?? 'general')),
   );
   /** True once service has a linked type, or operator chose General Letter. */
   const [letterTypeReady, setLetterTypeReady] = useState(
@@ -6050,7 +6050,7 @@ export function LetterGeneration({
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
         <FieldGroup
           label={lt('letterGeneration.fields.referencePrefix')}
-          serialNo={sr(4)}
+          serialNo={sr(2)}
           required
           error={fieldErrors.referencePrefix}
         >
@@ -6093,7 +6093,7 @@ export function LetterGeneration({
         </FieldGroup>
         <FieldGroup
           label={lt('letterGeneration.fields.referenceNo')}
-          serialNo={sr(5)}
+          serialNo={sr(3)}
           required
           error={fieldErrors.referenceNo}
         >
@@ -6130,7 +6130,7 @@ export function LetterGeneration({
         </FieldGroup>
         <FieldGroup
           label={lt('letterGeneration.fields.date')}
-          serialNo={sr(6)}
+          serialNo={sr(4)}
           required
           error={fieldErrors.date}
         >
@@ -6579,7 +6579,7 @@ export function LetterGeneration({
                   generalLetterForm ? (
                     <FieldGroup
                       label={lt('letterGeneration.fields.letterLanguage')}
-                      serialNo={hs(2)}
+                      serialNo={hs(clientOnly ? 1 : 2)}
                     >
                       <Select
                         value={letterLocale}
@@ -6623,7 +6623,7 @@ export function LetterGeneration({
                   formTab === 'general' || isRationLetterPaperType(formTab) ? (
                     <FieldGroup
                       label={lt('letterGeneration.fields.paperSize')}
-                      serialNo={hs(7)}
+                      serialNo={hs(clientOnly ? 5 : 7)}
                     >
                       <Select
                         value={paperSizeDraft}
@@ -6649,9 +6649,7 @@ export function LetterGeneration({
                   return (
                     <div className="mb-6 w-full max-w-3xl space-y-4">
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
-                        {letterTypeField}
                         {languageField}
-                        {templateField}
                       </div>
                       {renderHoistedCommonFieldsForClientOnly()}
                       {paperField ? (
