@@ -5815,6 +5815,9 @@ export function LetterGeneration({
       setPrintingLetterId(null);
       await printPdfBlob(blob);
 
+      // Draft letters are not stored, so there is no saved letter to mark printed.
+      if (letter.id === 'draft-letter') return;
+
       // Best-effort: record print so reprints can be detected.
       try {
         const res = await fetch(
@@ -10016,19 +10019,37 @@ export function LetterGeneration({
                         draftOutwardAddedRefNo &&
                         draftOutwardAddedRefNo === activeFullReferenceNo &&
                         parseReference(activeFullReferenceNo).number ? (
-                          <Button
-                            asChild
-                            type="button"
-                            variant="outline"
-                            className="h-10 w-full sm:w-auto"
-                          >
-                            <Link
-                              href={`/modules/io-register?tab=outward&search=${encodeURIComponent(draftOutwardAddedRefNo)}`}
+                          <>
+                            <Button
+                              asChild
+                              type="button"
+                              variant="outline"
+                              className="h-10 w-full sm:w-auto"
                             >
-                              <ExternalLink className="mr-2 size-4 shrink-0" />
-                              {t('letterGeneration.savedLetters.actions.goToOutward')}
-                            </Link>
-                          </Button>
+                              <Link
+                                href={`/modules/io-register?tab=outward&search=${encodeURIComponent(draftOutwardAddedRefNo)}`}
+                              >
+                                <ExternalLink className="mr-2 size-4 shrink-0" />
+                                {t('letterGeneration.savedLetters.actions.goToOutward')}
+                              </Link>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-10 w-full sm:w-auto"
+                              onClick={() =>
+                                handlePrintSavedLetter(buildDraftOutwardLetter())
+                              }
+                              disabled={printingLetterId === 'draft-letter'}
+                            >
+                              {printingLetterId === 'draft-letter' ? (
+                                <Loader2 className="mr-2 size-4 shrink-0 animate-spin" />
+                              ) : (
+                                <Printer className="mr-2 size-4 shrink-0" />
+                              )}
+                              {t('letterGeneration.savedLetters.actions.print')}
+                            </Button>
+                          </>
                         ) : (
                           <Button
                             type="button"
