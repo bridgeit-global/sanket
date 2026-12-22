@@ -91,13 +91,27 @@ import {
 import { useTranslations } from '@/hooks/use-translations';
 import {
   createEmptyGeneralLetterTable,
+  createGeneralLetterBodyBlockId,
+  filterGeneralLetterBodyBlocks,
   filterGeneralLetterTableText,
+  generalLetterBodyFirstTable,
+  generalLetterBodyParagraphs,
+  resolveGeneralLetterBodyBlocks,
+  serializeGeneralLetterBodyBlocks,
+  type GeneralLetterBodyBlock,
   GENERAL_LETTER_TABLE_MAX_COLUMNS,
   GENERAL_LETTER_TABLE_MAX_ROWS,
-  parseGeneralLetterTable,
-  serializeGeneralLetterTable,
   type GeneralLetterTable,
 } from '@/lib/letters/general-letter-table';
+import {
+  collectGeneralLetterCcLines,
+  createGeneralLetterCcId,
+  filterGeneralLetterCcRecipients,
+  formatCcForRegister,
+  parseGeneralLetterCcRecipients,
+  serializeGeneralLetterCcRecipients,
+  type GeneralLetterCcRecipient,
+} from '@/lib/letters/general-letter-cc';
 import {
   buildLetterBody,
   DEFAULT_BIRTH_CERTIFICATE_OFFICE_NAME,
@@ -705,6 +719,7 @@ function generalDefaults(locale: LetterLocale): GeneralLetterFields {
     copyToName: '',
     copyToAddress: '',
     copyTo: '',
+    ccRecipients: '',
     subject: '',
     sandarbh: '',
     salutation: DEFAULT_GENERAL_SALUTATION[locale],
@@ -712,6 +727,7 @@ function generalDefaults(locale: LetterLocale): GeneralLetterFields {
     signatureParagraphs: formatTextRows(defaultSignatureParagraphRows(locale)),
     belowSignature: '',
     letterTable: '',
+    bodyBlocks: '',
   };
 }
 
@@ -1416,42 +1432,22 @@ export type GovFollowUpLetterPrefill = {
 
 function GeneralLetterTableFields({
   locale,
-  tableJson,
-  onTableJsonChange,
+  blockId,
+  table,
+  onTableChange,
+  onRemove,
   lt,
 }: {
   locale: LetterLocale;
-  tableJson: string;
-  onTableJsonChange: (value: string) => void;
+  blockId: string;
+  table: GeneralLetterTable;
+  onTableChange: (table: GeneralLetterTable) => void;
+  onRemove: () => void;
   lt: (key: string) => string;
 }) {
-  const table = parseGeneralLetterTable(tableJson);
-
-  const commit = (next: GeneralLetterTable | null) => {
-    onTableJsonChange(serializeGeneralLetterTable(next));
+  const commit = (next: GeneralLetterTable) => {
+    onTableChange(next);
   };
-
-  if (!table) {
-    return (
-      <div className="space-y-1.5">
-        <Label className="mb-1.5 block text-sm">
-          {lt('letterGeneration.fields.table')}
-        </Label>
-        <p className="text-xs text-muted-foreground">
-          {lt('letterGeneration.fields.tableOptionalHint')}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-2 h-10 w-full sm:w-auto"
-          onClick={() => commit(createEmptyGeneralLetterTable())}
-        >
-          <Plus className="mr-1.5 size-4 shrink-0" />
-          {lt('letterGeneration.fields.addTable')}
-        </Button>
-      </div>
-    );
-  }
 
   const updateCell = (rowIndex: number, columnIndex: number, value: string) => {
     commit({
@@ -1477,7 +1473,7 @@ function GeneralLetterTableFields({
           type="button"
           variant="ghost"
           className="h-10 w-full shrink-0 text-muted-foreground hover:text-destructive sm:w-auto"
-          onClick={() => commit(null)}
+          onClick={onRemove}
         >
           <Trash2 className="mr-1.5 size-4 shrink-0" />
           {lt('letterGeneration.fields.removeTable')}
@@ -1497,25 +1493,25 @@ function GeneralLetterTableFields({
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="flex items-center gap-2">
           <Checkbox
-            id="general-letter-table-serial"
+            id={`general-letter-table-serial-${blockId}`}
             checked={table.showSerial}
             onChange={(event) =>
               commit({ ...table, showSerial: event.target.checked })
             }
           />
-          <label htmlFor="general-letter-table-serial" className="text-sm">
+          <label htmlFor={`general-letter-table-serial-${blockId}`} className="text-sm">
             {lt('letterGeneration.fields.tableSerial')}
           </label>
         </div>
         <div className="flex items-center gap-2">
           <Checkbox
-            id="general-letter-table-total"
+            id={`general-letter-table-total-${blockId}`}
             checked={table.showTotal}
             onChange={(event) =>
               commit({ ...table, showTotal: event.target.checked })
             }
           />
-          <label htmlFor="general-letter-table-total" className="text-sm">
+          <label htmlFor={`general-letter-table-total-${blockId}`} className="text-sm">
             {lt('letterGeneration.fields.tableTotal')}
           </label>
         </div>
@@ -1772,6 +1768,12 @@ export function LetterGeneration({
   const [outwardAddedReferenceNos, setOutwardAddedReferenceNos] = useState<
     Set<string>
   >(() => new Set());
+  const [draftOutwardDialogOpen, setDraftOutwardDialogOpen] = useState(false);
+  const [addingDraftToOutward, setAddingDraftToOutward] = useState(false);
+  const [draftOutwardAddedRefNo, setDraftOutwardAddedRefNo] = useState<
+    string | null
+  >(null);
+  const lastOutwardRegisteredRefNo = useRef('');
   const [downloadingLetterId, setDownloadingLetterId] = useState<string | null>(
     null,
   );
@@ -1899,6 +1901,9 @@ export function LetterGeneration({
     null,
   );
   const [copyToOpen, setCopyToOpen] = useState(false);
+  const [additionalCcAddressIds, setAdditionalCcAddressIds] = useState<
+    Record<string, string>
+  >({});
   const addressSelectionsRef = useRef(addressSelections);
   addressSelectionsRef.current = addressSelections;
   const activeLetterDate = useMemo(
@@ -2113,17 +2118,35 @@ export function LetterGeneration({
     [letterLocale],
   );
 
-  const updateParagraphRows = useCallback(
-    (rows: string[]) => {
-      const nextRows = rows.length > 0 ? rows : [''];
-      setParagraphRows(nextRows);
+  const updateGeneralBodyBlocks = useCallback(
+    (blocks: GeneralLetterBodyBlock[]) => {
+      const nextBlocks =
+        blocks.length > 0
+          ? blocks
+          : [
+              {
+                id: createGeneralLetterBodyBlockId(),
+                kind: 'paragraph' as const,
+                text: '',
+              },
+            ];
+      const paragraphs = generalLetterBodyParagraphs(nextBlocks);
+      setParagraphRows(
+        nextBlocks
+          .filter((block) => block.kind === 'paragraph')
+          .map((block) => (block.kind === 'paragraph' ? block.text : '')),
+      );
       setGeneralFields((prev) => ({
         ...prev,
-        paragraphs: formatTextRows(nextRows),
+        bodyBlocks: serializeGeneralLetterBodyBlocks(nextBlocks),
+        paragraphs,
+        letterTable: generalLetterBodyFirstTable(nextBlocks),
       }));
-      setFieldErrors((prev) =>
-        prev.paragraphs ? { ...prev, paragraphs: undefined } : prev,
-      );
+      if (paragraphs) {
+        setFieldErrors((prev) =>
+          prev.paragraphs ? { ...prev, paragraphs: undefined } : prev,
+        );
+      }
     },
     [],
   );
@@ -2441,6 +2464,11 @@ export function LetterGeneration({
         signatureParagraphs: formatTextRows(defaultSignatureParagraphRows(letterLocale)),
         belowSignature: filterText(prev.belowSignature ?? ''),
         letterTable: filterGeneralLetterTableText(prev.letterTable ?? '', filterText),
+        bodyBlocks: filterGeneralLetterBodyBlocks(prev.bodyBlocks ?? '', filterText),
+        ccRecipients: filterGeneralLetterCcRecipients(
+          prev.ccRecipients ?? '',
+          filterText,
+        ),
       };
     });
 
@@ -3170,19 +3198,116 @@ export function LetterGeneration({
     }
   };
 
+  const additionalCcRecipients = useMemo(
+    () => parseGeneralLetterCcRecipients(generalFields.ccRecipients),
+    [generalFields.ccRecipients],
+  );
+
+  const setAdditionalCcRecipients = (
+    updater: (current: GeneralLetterCcRecipient[]) => GeneralLetterCcRecipient[],
+  ) => {
+    setGeneralFields((prev) => ({
+      ...prev,
+      ccRecipients: serializeGeneralLetterCcRecipients(
+        updater(parseGeneralLetterCcRecipients(prev.ccRecipients)),
+      ),
+    }));
+  };
+
+  const updateAdditionalCcRecipient = (
+    id: string,
+    patch: Partial<Pick<GeneralLetterCcRecipient, 'name' | 'address'>>,
+  ) => {
+    setAdditionalCcRecipients((current) =>
+      current.map((recipient) =>
+        recipient.id === id ? { ...recipient, ...patch } : recipient,
+      ),
+    );
+    setFieldErrors((prev) => ({
+      ...prev,
+      [`ccName-${id}`]: patch.name !== undefined ? undefined : prev[`ccName-${id}`],
+      [`ccAddress-${id}`]:
+        patch.address !== undefined ? undefined : prev[`ccAddress-${id}`],
+    }));
+  };
+
+  const handleAdditionalCcAddressSelect = (id: string, value: string) => {
+    if (!value || value === GENERAL_TO_MANUAL_VALUE) {
+      setAdditionalCcAddressIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      return;
+    }
+    const selected = addresses.find((address) => address.id === value);
+    if (!selected) return;
+    setAdditionalCcAddressIds((prev) => ({ ...prev, [id]: selected.id }));
+    updateAdditionalCcRecipient(id, {
+      name: getGeneralRecipientName(selected, letterLocale),
+      address: getGeneralRecipientAddress(selected, letterLocale),
+    });
+  };
+
+  const addAdditionalCcRecipient = () => {
+    if (!copyToOpen && additionalCcRecipients.length === 0) {
+      setCopyToOpen(true);
+      return;
+    }
+    setAdditionalCcRecipients((current) => [
+      ...current,
+      { id: createGeneralLetterCcId(), name: '', address: '' },
+    ]);
+  };
+
+  const removeAdditionalCcRecipient = (id: string) => {
+    setAdditionalCcRecipients((current) =>
+      current.filter((recipient) => recipient.id !== id),
+    );
+    setAdditionalCcAddressIds((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setFieldErrors((prev) => ({
+      ...prev,
+      [`ccName-${id}`]: undefined,
+      [`ccAddress-${id}`]: undefined,
+    }));
+  };
+
   const clearGeneralCopyTo = () => {
-    setCopyToOpen(false);
+    const remaining = parseGeneralLetterCcRecipients(generalFields.ccRecipients);
     setGeneralCopyToAddressId(null);
+    setFieldErrors((prev) => ({
+      ...prev,
+      copyToName: undefined,
+      copyToAddress: undefined,
+    }));
+    if (remaining.length > 0) {
+      // Keep the remaining CC recipients together by moving the next one up.
+      const [next, ...rest] = remaining;
+      setGeneralCopyToAddressId(additionalCcAddressIds[next.id] ?? null);
+      setAdditionalCcAddressIds((prev) => {
+        const ids = { ...prev };
+        delete ids[next.id];
+        return ids;
+      });
+      setGeneralFields((prev) => ({
+        ...prev,
+        copyToName: next.name,
+        copyToAddress: next.address,
+        copyTo: syncGeneralCopyLine(next.name, next.address),
+        ccRecipients: serializeGeneralLetterCcRecipients(rest),
+      }));
+      return;
+    }
+    setCopyToOpen(false);
     setGeneralFields((prev) => ({
       ...prev,
       copyToName: '',
       copyToAddress: '',
       copyTo: '',
-    }));
-    setFieldErrors((prev) => ({
-      ...prev,
-      copyToName: undefined,
-      copyToAddress: undefined,
     }));
   };
 
@@ -4128,6 +4253,19 @@ export function LetterGeneration({
           requiredMsg,
         );
       }
+      for (const recipient of parseGeneralLetterCcRecipients(
+        generalFields.ccRecipients,
+      )) {
+        if (recipient.name.trim() || recipient.address.trim()) {
+          requireField(errors, `ccName-${recipient.id}`, recipient.name, requiredMsg);
+          requireField(
+            errors,
+            `ccAddress-${recipient.id}`,
+            recipient.address,
+            requiredMsg,
+          );
+        }
+      }
       requireField(errors, 'subject', generalFields.subject, requiredMsg);
       requireField(errors, 'paragraphs', generalFields.paragraphs, requiredMsg);
     } else if (formTab === 'fees') {
@@ -4602,29 +4740,52 @@ export function LetterGeneration({
   const registerLetterInOutward = async (
     letter: SavedLetterRow,
     pdfBlob: Blob,
+    options?: { reportForbidden?: boolean },
   ): Promise<boolean> => {
     const parsed = parseReference(letter.referenceNo || '');
-    const entryDate = new Date(letter.createdAt);
-    const dateString = Number.isNaN(entryDate.getTime())
-      ? new Date().toISOString().slice(0, 10)
-      : entryDate.toISOString().slice(0, 10);
+    const fields = (letter.fields ?? {}) as Record<string, unknown>;
+    const letterDate =
+      typeof fields.date === 'string'
+        ? parseFlexibleDateToYmd(toWesternDigits(fields.date))
+        : null;
+    const dateString = letterDate || getTodayDateStringIST();
+    const cc = formatCcForRegister(
+      collectGeneralLetterCcLines({
+        copyToName: typeof fields.copyToName === 'string' ? fields.copyToName : '',
+        copyToAddress:
+          typeof fields.copyToAddress === 'string' ? fields.copyToAddress : '',
+        copyTo: typeof fields.copyTo === 'string' ? fields.copyTo : '',
+        ccRecipients:
+          typeof fields.ccRecipients === 'string' ? fields.ccRecipients : '',
+      }),
+    );
+    const hasReferenceNumber = Boolean(parsed.number);
+    const documentType = parsed.prefix || defaultReferencePrefix();
 
     const res = await fetch('/api/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         type: 'outward',
-        documentType: parsed.prefix || undefined,
+        documentType,
         date: dateString,
         fromTo: deriveOutwardRecipient(letter),
         subject: deriveLetterSubject(letter),
-        refNo: letter.referenceNo,
-        autoSequence: false,
+        refNo: hasReferenceNumber ? letter.referenceNo : undefined,
+        cc: cc || undefined,
+        // Keep the letter's own reference number. Without one, the register
+        // assigns the next number for the document type.
+        autoSequence: !hasReferenceNumber,
       }),
     });
     const json = await res.json().catch(() => ({}));
     if (res.status === 403) {
       // User can save letters without outward module access — skip quietly.
+      if (options?.reportForbidden) {
+        throw new Error(
+          t('letterGeneration.savedLetters.addToOutwardForbidden'),
+        );
+      }
       return false;
     }
     if (!res.ok) {
@@ -4633,6 +4794,8 @@ export function LetterGeneration({
 
     const entryId = json?.id as string | undefined;
     if (!entryId) return false;
+    const registeredRefNo =
+      typeof json?.refNo === 'string' && json.refNo ? json.refNo : letter.referenceNo;
 
     const formData = new FormData();
     formData.append(
@@ -4652,6 +4815,7 @@ export function LetterGeneration({
         uploadJson?.error || 'Failed to attach letter PDF to outward register',
       );
     }
+    lastOutwardRegisteredRefNo.current = registeredRefNo;
     return true;
   };
 
@@ -4708,6 +4872,61 @@ export function LetterGeneration({
       toast.error(t('letterGeneration.savedLetters.addToOutwardError'));
     } finally {
       setAddingToOutwardLetterId(null);
+    }
+  };
+
+  const buildDraftOutwardLetter = (): SavedLetterRow => ({
+    id: 'draft-letter',
+    letterMasterId: activeLetterMaster?.id ?? null,
+    letterType: activeTab as LetterType,
+    letterLocale,
+    referenceNo: activeFullReferenceNo,
+    title: activeTitle,
+    fields: activeFields,
+    renderedHtml: activeBody,
+    paperSize: activePaperSize,
+    createdAt: new Date().toISOString(),
+  });
+
+  const openDraftOutwardDialog = () => {
+    if (!validateActiveLetterFields()) {
+      toast.error(t('letterGeneration.savedLetters.addToOutwardIncomplete'));
+      return;
+    }
+    setDraftOutwardDialogOpen(true);
+  };
+
+  const handleAddDraftToOutward = async () => {
+    if (!validateActiveLetterFields()) {
+      toast.error(t('letterGeneration.savedLetters.addToOutwardIncomplete'));
+      return;
+    }
+    setAddingDraftToOutward(true);
+    try {
+      const letter = buildDraftOutwardLetter();
+      const blob = await generateLetterPdfBlob(letter);
+      lastOutwardRegisteredRefNo.current = '';
+      const registered = await registerLetterInOutward(letter, blob, {
+        reportForbidden: true,
+      });
+      if (!registered) {
+        throw new Error(t('letterGeneration.savedLetters.addToOutwardError'));
+      }
+      const registeredRefNo =
+        lastOutwardRegisteredRefNo.current || letter.referenceNo;
+      markOutwardAdded(registeredRefNo);
+      setDraftOutwardAddedRefNo(registeredRefNo);
+      setDraftOutwardDialogOpen(false);
+      toast.success(t('letterGeneration.savedLetters.addToOutwardSuccess'));
+    } catch (error) {
+      console.error('Add draft letter to outward failed', error);
+      toast.error(
+        error instanceof Error && error.message
+          ? error.message
+          : t('letterGeneration.savedLetters.addToOutwardError'),
+      );
+    } finally {
+      setAddingDraftToOutward(false);
     }
   };
 
@@ -5269,7 +5488,11 @@ export function LetterGeneration({
       const merged = mergeSavedLetterFields(generalDefaults(editLocale), saved);
       setGeneralFields(merged);
       setSecondaryToOpen(generalSecondaryHasContent(merged));
-      setCopyToOpen(generalCopyHasContent(merged));
+      setCopyToOpen(
+        generalCopyHasContent(merged) ||
+          parseGeneralLetterCcRecipients(merged.ccRecipients).length > 0,
+      );
+      setAdditionalCcAddressIds({});
       setGeneralToAddressId(null);
       setGeneralToAddressIdSecondary(null);
       setGeneralCopyToAddressId(null);
@@ -5326,7 +5549,11 @@ export function LetterGeneration({
       const merged = mergeSavedLetterFields(generalDefaults(editLocale), saved);
       setGeneralFields(merged);
       setSecondaryToOpen(generalSecondaryHasContent(merged));
-      setCopyToOpen(generalCopyHasContent(merged));
+      setCopyToOpen(
+        generalCopyHasContent(merged) ||
+          parseGeneralLetterCcRecipients(merged.ccRecipients).length > 0,
+      );
+      setAdditionalCcAddressIds({});
       setGeneralToAddressId(null);
       setGeneralToAddressIdSecondary(null);
       setGeneralCopyToAddressId(null);
@@ -5510,6 +5737,7 @@ export function LetterGeneration({
     setSecondaryToOpen(false);
     setGeneralCopyToAddressId(null);
     setCopyToOpen(false);
+    setAdditionalCcAddressIds({});
     setManualAddressParts({
       school: createEmptyAddressParts(),
       applicant: createEmptyAddressParts(),
@@ -7051,17 +7279,130 @@ export function LetterGeneration({
                               ) : null}
                             </div>
                           </div>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="mt-3 h-10 w-full sm:w-auto"
-                            onClick={() => setCopyToOpen(true)}
+                        ) : null}
+                        {additionalCcRecipients.map((recipient, index) => (
+                          <div
+                            key={recipient.id}
+                            className="mt-4 min-w-0 space-y-2 border-t pt-4"
                           >
-                            <Plus className="mr-1.5 size-4 shrink-0" />
-                            {lt('letterGeneration.fields.addCopyAddress')}
-                          </Button>
-                        )}
+                            <Label className="mb-1.5 block text-sm">
+                              {lt('letterGeneration.fields.ccNumber').replace(
+                                '{number}',
+                                toLocaleDigits(
+                                  String(index + (copyToOpen ? 2 : 1)),
+                                  letterLocale,
+                                ),
+                              )}
+                            </Label>
+                            <Combobox
+                              value={
+                                additionalCcAddressIds[recipient.id] ??
+                                GENERAL_TO_MANUAL_VALUE
+                              }
+                              onValueChange={(value) =>
+                                handleAdditionalCcAddressSelect(recipient.id, value)
+                              }
+                              options={generalToAddressComboboxOptions}
+                              placeholder={lt(
+                                'letterGeneration.addresses.selectPlaceholder',
+                              )}
+                              emptyMessage={lt('letterGeneration.addresses.empty')}
+                            />
+                            <div className="space-y-1.5">
+                              <Label className="text-xs">
+                                {lt('letterGeneration.addresses.columns.holder')}
+                                {recipient.name.trim() || recipient.address.trim()
+                                  ? ' *'
+                                  : ''}
+                              </Label>
+                              <div className="flex items-center gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <LocaleTextInput
+                                    locale={letterLocale}
+                                    value={recipient.name}
+                                    onValueChange={(name) => {
+                                      setAdditionalCcAddressIds((prev) => {
+                                        const next = { ...prev };
+                                        delete next[recipient.id];
+                                        return next;
+                                      });
+                                      updateAdditionalCcRecipient(recipient.id, {
+                                        name,
+                                      });
+                                    }}
+                                    placeholder={lt(
+                                      'letterGeneration.placeholders.toName',
+                                    )}
+                                    aria-invalid={
+                                      !!fieldErrors[`ccName-${recipient.id}`]
+                                    }
+                                  />
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-10 shrink-0 text-muted-foreground hover:text-destructive"
+                                  onClick={() =>
+                                    removeAdditionalCcRecipient(recipient.id)
+                                  }
+                                  aria-label={lt(
+                                    'letterGeneration.fields.removeCopyAddress',
+                                  )}
+                                >
+                                  <Trash2 className="size-4" />
+                                </Button>
+                              </div>
+                              {fieldErrors[`ccName-${recipient.id}`] ? (
+                                <p className="text-xs text-destructive">
+                                  {fieldErrors[`ccName-${recipient.id}`]}
+                                </p>
+                              ) : null}
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs">
+                                {lt('letterGeneration.fields.address')}
+                                {recipient.name.trim() || recipient.address.trim()
+                                  ? ' *'
+                                  : ''}
+                              </Label>
+                              <LocaleTextarea
+                                locale={letterLocale}
+                                value={recipient.address}
+                                onValueChange={(address) => {
+                                  setAdditionalCcAddressIds((prev) => {
+                                    const next = { ...prev };
+                                    delete next[recipient.id];
+                                    return next;
+                                  });
+                                  updateAdditionalCcRecipient(recipient.id, {
+                                    address,
+                                  });
+                                }}
+                                rows={3}
+                                aria-invalid={
+                                  !!fieldErrors[`ccAddress-${recipient.id}`]
+                                }
+                              />
+                              {fieldErrors[`ccAddress-${recipient.id}`] ? (
+                                <p className="text-xs text-destructive">
+                                  {fieldErrors[`ccAddress-${recipient.id}`]}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="mt-3 h-10 w-full sm:w-auto"
+                          onClick={addAdditionalCcRecipient}
+                        >
+                          <Plus className="mr-1.5 size-4 shrink-0" />
+                          {copyToOpen || additionalCcRecipients.length > 0
+                            ? lt('letterGeneration.fields.addAnotherCc')
+                            : lt('letterGeneration.fields.addCopyAddress')}
+                        </Button>
                       </div>
                       <FieldGroup
                         label={lt('letterGeneration.fields.subject')}
@@ -7111,66 +7452,140 @@ export function LetterGeneration({
                         required
                         error={fieldErrors.paragraphs}
                       >
-                        <div className="space-y-2">
-                          {paragraphRows.map((paragraph, index) => (
-                            <div
-                              key={`paragraph-${index}`}
-                              className="flex flex-col gap-2 sm:flex-row sm:items-start"
-                            >
-                              <div className="flex-1">
-                                <LocaleTextarea
-                                  locale={letterLocale}
-                                  value={paragraph}
-                                  onValueChange={(value) => {
-                                    const next = paragraphRows.map((row, i) =>
-                                      i === index ? value : row,
-                                    );
-                                    updateParagraphRows(next);
-                                  }}
-                                  rows={3}
-                                  aria-label={lt('letterGeneration.fields.paragraph')}
-                                  required={index === 0}
-                                />
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="shrink-0 text-muted-foreground hover:text-destructive"
-                                disabled={paragraphRows.length === 1}
-                                onClick={() => {
-                                  updateParagraphRows(
-                                    paragraphRows.filter((_, i) => i !== index),
-                                  );
-                                }}
-                                aria-label={lt('letterGeneration.fields.removeParagraph')}
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
-                            </div>
-                          ))}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-10 w-full sm:w-auto"
-                            onClick={() => {
-                              updateParagraphRows([...paragraphRows, '']);
-                            }}
-                          >
-                            <Plus className="mr-1.5 size-4" />
-                            {lt('letterGeneration.fields.addParagraph')}
-                          </Button>
+                        <div className="space-y-3">
+                          {(() => {
+                            const bodyBlocks = resolveGeneralLetterBodyBlocks(
+                              generalFields,
+                            );
+                            const paragraphCount = bodyBlocks.filter(
+                              (block) => block.kind === 'paragraph',
+                            ).length;
+                            return (
+                              <>
+                                {bodyBlocks.map((block, index) =>
+                                  block.kind === 'table' ? (
+                                    <GeneralLetterTableFields
+                                      key={block.id}
+                                      locale={letterLocale}
+                                      blockId={block.id}
+                                      table={block.table}
+                                      onTableChange={(table) =>
+                                        updateGeneralBodyBlocks(
+                                          bodyBlocks.map((item) =>
+                                            item.id === block.id &&
+                                            item.kind === 'table'
+                                              ? { ...item, table }
+                                              : item,
+                                          ),
+                                        )
+                                      }
+                                      onRemove={() =>
+                                        updateGeneralBodyBlocks(
+                                          bodyBlocks.filter(
+                                            (item) => item.id !== block.id,
+                                          ),
+                                        )
+                                      }
+                                      lt={lt}
+                                    />
+                                  ) : (
+                                    <div
+                                      key={block.id}
+                                      className="flex flex-col gap-2 sm:flex-row sm:items-start"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <LocaleTextarea
+                                          locale={letterLocale}
+                                          value={block.text}
+                                          onValueChange={(value) => {
+                                            updateGeneralBodyBlocks(
+                                              bodyBlocks.map((item) =>
+                                                item.id === block.id &&
+                                                item.kind === 'paragraph'
+                                                  ? { ...item, text: value }
+                                                  : item,
+                                              ),
+                                            );
+                                          }}
+                                          rows={3}
+                                          aria-label={lt(
+                                            'letterGeneration.fields.paragraph',
+                                          )}
+                                          required={
+                                            index ===
+                                            bodyBlocks.findIndex(
+                                              (item) => item.kind === 'paragraph',
+                                            )
+                                          }
+                                        />
+                                      </div>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="shrink-0 text-muted-foreground hover:text-destructive"
+                                        disabled={paragraphCount === 1}
+                                        onClick={() => {
+                                          updateGeneralBodyBlocks(
+                                            bodyBlocks.filter(
+                                              (item) => item.id !== block.id,
+                                            ),
+                                          );
+                                        }}
+                                        aria-label={lt(
+                                          'letterGeneration.fields.removeParagraph',
+                                        )}
+                                      >
+                                        <Trash2 className="size-4" />
+                                      </Button>
+                                    </div>
+                                  ),
+                                )}
+                                <div className="flex flex-col gap-2 sm:flex-row">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-10 w-full sm:w-auto"
+                                    onClick={() => {
+                                      updateGeneralBodyBlocks([
+                                        ...bodyBlocks,
+                                        {
+                                          id: createGeneralLetterBodyBlockId(),
+                                          kind: 'paragraph',
+                                          text: '',
+                                        },
+                                      ]);
+                                    }}
+                                  >
+                                    <Plus className="mr-1.5 size-4" />
+                                    {lt('letterGeneration.fields.addParagraph')}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-10 w-full sm:w-auto"
+                                    onClick={() => {
+                                      updateGeneralBodyBlocks([
+                                        ...bodyBlocks,
+                                        {
+                                          id: createGeneralLetterBodyBlockId(),
+                                          kind: 'table',
+                                          table: createEmptyGeneralLetterTable(),
+                                        },
+                                      ]);
+                                    }}
+                                  >
+                                    <Plus className="mr-1.5 size-4" />
+                                    {lt('letterGeneration.fields.addTable')}
+                                  </Button>
+                                </div>
+                              </>
+                            );
+                          })()}
                         </div>
                       </FieldGroup>
-                      <GeneralLetterTableFields
-                        locale={letterLocale}
-                        tableJson={generalFields.letterTable ?? ''}
-                        onTableJsonChange={(letterTable) =>
-                          setGeneralFields((prev) => ({ ...prev, letterTable }))
-                        }
-                        lt={lt}
-                      />
                       <FieldGroup label={lt('letterGeneration.fields.belowSignature')}>
                         <LocaleTextarea
                           locale={letterLocale}
@@ -9597,6 +10012,40 @@ export function LetterGeneration({
                           {t('letterGeneration.clearAll')}
                         </TooltipContent>
                       </Tooltip>
+                      {clientOnly ? (
+                        draftOutwardAddedRefNo &&
+                        draftOutwardAddedRefNo === activeFullReferenceNo &&
+                        parseReference(activeFullReferenceNo).number ? (
+                          <Button
+                            asChild
+                            type="button"
+                            variant="outline"
+                            className="h-10 w-full sm:w-auto"
+                          >
+                            <Link
+                              href={`/modules/io-register?tab=outward&search=${encodeURIComponent(draftOutwardAddedRefNo)}`}
+                            >
+                              <ExternalLink className="mr-2 size-4 shrink-0" />
+                              {t('letterGeneration.savedLetters.actions.goToOutward')}
+                            </Link>
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="h-10 w-full sm:w-auto"
+                            onClick={openDraftOutwardDialog}
+                            disabled={addingDraftToOutward}
+                          >
+                            {addingDraftToOutward ? (
+                              <Loader2 className="mr-2 size-4 shrink-0 animate-spin" />
+                            ) : (
+                              <Send className="mr-2 size-4 shrink-0" />
+                            )}
+                            {t('letterGeneration.savedLetters.actions.addToOutward')}
+                          </Button>
+                        )
+                      ) : null}
                       {!clientOnly ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -10340,6 +10789,96 @@ export function LetterGeneration({
         <p className="text-sm text-muted-foreground">
           {t('letterGeneration.clientOnly.hint')}
         </p>
+      ) : null}
+
+      {clientOnly ? (
+        <Dialog
+          open={draftOutwardDialogOpen}
+          onOpenChange={(open) => {
+            if (!addingDraftToOutward) setDraftOutwardDialogOpen(open);
+          }}
+        >
+          <DialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                {t('letterGeneration.savedLetters.actions.addToOutward')}
+              </DialogTitle>
+              <DialogDescription>
+                {t('letterGeneration.savedLetters.addToOutwardDescription')}
+              </DialogDescription>
+            </DialogHeader>
+            {(() => {
+              const draftLetter = buildDraftOutwardLetter();
+              const ccLines =
+                formTab === 'general'
+                  ? collectGeneralLetterCcLines(generalFields)
+                  : [];
+              const rows: Array<[string, string]> = [
+                [
+                  t('letterGeneration.fields.referenceNo'),
+                  activeFullReferenceNo || '—',
+                ],
+                [t('register.to'), deriveOutwardRecipient(draftLetter)],
+                [
+                  t('letterGeneration.fields.subject'),
+                  deriveLetterSubject(draftLetter),
+                ],
+              ];
+              return (
+                <dl className="grid min-w-0 grid-cols-1 gap-3 text-sm">
+                  {rows.map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="break-words font-medium">{value}</dd>
+                    </div>
+                  ))}
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">
+                      {t('register.cc')}
+                    </dt>
+                    <dd className="break-words">
+                      {ccLines.length > 0 ? (
+                        <ol className="list-decimal space-y-1 pl-5">
+                          {ccLines.map((line, index) => (
+                            <li key={`${index}-${line}`}>{line}</li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {t('letterGeneration.savedLetters.addToOutwardNoCc')}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              );
+            })()}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 w-full sm:w-auto"
+                onClick={() => setDraftOutwardDialogOpen(false)}
+                disabled={addingDraftToOutward}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                type="button"
+                className="h-10 w-full sm:w-auto"
+                onClick={() => void handleAddDraftToOutward()}
+                disabled={addingDraftToOutward}
+              >
+                {addingDraftToOutward ? (
+                  <Loader2 className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Send className="mr-2 size-4" />
+                )}
+                {t('letterGeneration.savedLetters.actions.addToOutward')}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       ) : null}
 
       <Dialog

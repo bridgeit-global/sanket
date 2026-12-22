@@ -698,6 +698,8 @@ export type RegisterEntry = {
   assignedPerson: string | null;
   assignedPhone: string | null;
   remark: string | null;
+  /** CC recipients, one per line. */
+  cc: string | null;
   govFollowUpMatterId: string | null;
   createdBy: string;
   createdAt: Date;

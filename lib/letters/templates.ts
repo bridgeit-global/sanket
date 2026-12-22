@@ -233,6 +233,11 @@ export type GeneralLetterFields = CommonLetterFields & {
   copyToAddress: string;
   /** Single-line copy recipient (name + address). */
   copyTo: string;
+  /**
+   * Additional CC recipients after the first copy recipient.
+   * JSON array of `{ id, name, address }`. Empty when there are none.
+   */
+  ccRecipients: string;
   subject: string;
   /**
    * Earlier-letter citation printed under the subject (संदर्भ).
@@ -246,8 +251,8 @@ export type GeneralLetterFields = CommonLetterFields & {
   /** One signature line per line. */
   signatureParagraphs: string;
   /**
-   * Optional free text printed under the signature.
-   * Empty string omits it from the letter.
+   * Optional enclosures: documents that accompany the letter, printed under the signature.
+   * Empty string omits them from the letter.
    */
   belowSignature: string;
   /**
@@ -255,6 +260,11 @@ export type GeneralLetterFields = CommonLetterFields & {
    * Empty string omits the table from the letter.
    */
   letterTable: string;
+  /**
+   * Ordered paragraphs and tables (JSON `GeneralLetterBodyBlock[]`).
+   * Empty string means an older letter that stored paragraphs and one table separately.
+   */
+  bodyBlocks: string;
 };
 
 export type WardLetterFields = CommonLetterFields & {

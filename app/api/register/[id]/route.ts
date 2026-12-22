@@ -11,7 +11,11 @@ import {
   hasModuleAccess,
 } from '@/lib/db/queries';
 import { canAccessInwardRegister } from '@/lib/register/access';
-import { registerEntryFormSchema, validateForm } from '@/lib/validations';
+import {
+  REGISTER_ENTRY_FIELD_LIMITS,
+  registerEntryFormSchema,
+  validateForm,
+} from '@/lib/validations';
 
 async function canAccessEntry(
   userId: string,
@@ -133,6 +137,26 @@ export async function PUT(
     }
     if (body.remark !== undefined) {
       updateData.remark = validation.data.remark || null;
+    }
+    if (body.cc !== undefined && entry.type === 'outward') {
+      const cc =
+        typeof body.cc === 'string'
+          ? body.cc
+              .replace(/\r\n?/g, '\n')
+              .split('\n')
+              .map((line: string) => line.trim())
+              .filter(Boolean)
+              .join('\n')
+          : '';
+      if (cc.length > REGISTER_ENTRY_FIELD_LIMITS.cc) {
+        return NextResponse.json(
+          {
+            error: `CC details must be at most ${REGISTER_ENTRY_FIELD_LIMITS.cc} characters`,
+          },
+          { status: 400 },
+        );
+      }
+      updateData.cc = cc || null;
     }
     if (body.documentType !== undefined) {
       const requestedType = String(body.documentType ?? '').trim();

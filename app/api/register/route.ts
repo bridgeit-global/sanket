@@ -11,7 +11,24 @@ import {
 } from '@/lib/db/queries';
 import { parseReference } from '@/lib/letters/reference-sequence';
 import { canAccessInwardRegister } from '@/lib/register/access';
-import { registerEntryFormSchema, validateForm } from '@/lib/validations';
+import { hasLetterComposerModuleAccess } from '@/lib/letters/letter-composer-access';
+import {
+  REGISTER_ENTRY_FIELD_LIMITS,
+  registerEntryFormSchema,
+  validateForm,
+} from '@/lib/validations';
+
+function normalizeRegisterCc(value: unknown): string | undefined | null {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== 'string') return null;
+  const lines = value
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 ? lines.join('\n') : null;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,6 +51,8 @@ export async function GET(request: NextRequest) {
       | null;
     const documentTypeParam = searchParams.get('documentType')?.trim();
     const assignedPersonParam = searchParams.get('assignedPerson')?.trim();
+    const ccParam = searchParams.get('cc')?.trim();
+    const cc = type === 'outward' && ccParam ? ccParam : undefined;
     const documentType =
       documentTypeParam && documentTypeParam !== 'all' ? documentTypeParam : undefined;
     const assignedPerson =
@@ -98,6 +117,7 @@ export async function GET(request: NextRequest) {
       projectStatus,
       documentType,
       assignedPerson,
+      cc,
       search,
       limit,
     });
@@ -134,8 +154,17 @@ export async function POST(request: NextRequest) {
       assignedPerson,
       assignedPhone,
       remark,
+      cc: ccInput,
       autoSequence,
     } = body;
+
+    const cc = normalizeRegisterCc(ccInput);
+    if (cc && cc.length > REGISTER_ENTRY_FIELD_LIMITS.cc) {
+      return NextResponse.json(
+        { error: `CC details must be at most ${REGISTER_ENTRY_FIELD_LIMITS.cc} characters` },
+        { status: 400 },
+      );
+    }
 
     if (!type || !date || !fromTo || !subject) {
       return NextResponse.json(
@@ -176,7 +205,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else {
-      const hasAccess = await hasModuleAccess(session.user.id, 'outward');
+      // Letters can be added to the outward register from Letter Generation
+      // and Draft Letters, including by users without the outward module.
+      const hasAccess =
+        (await hasModuleAccess(session.user.id, 'outward')) ||
+        (await hasLetterComposerModuleAccess(session.user.id));
       if (!hasAccess) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
@@ -239,6 +272,7 @@ export async function POST(request: NextRequest) {
       assignedPerson: validation.data.assignedPerson,
       assignedPhone: validation.data.assignedPhone,
       remark: validation.data.remark,
+      cc: type === 'outward' ? cc || undefined : undefined,
       createdBy: session.user.id,
     });
 

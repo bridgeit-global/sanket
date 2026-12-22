@@ -35,8 +35,13 @@ import type {
   SchoolTransferLetterFields,
   WardLetterFields,
 } from '@/lib/letters/templates';
-import { formatGeneralLetterTableHtml } from '@/lib/letters/general-letter-table';
+import {
+  formatGeneralLetterBodyBlocksHtml,
+  formatGeneralLetterTableHtml,
+  parseGeneralLetterBodyBlocks,
+} from '@/lib/letters/general-letter-table';
 import { resolveLetterFormBase } from '@/lib/letters/letter-type-options';
+import { collectGeneralLetterCcLines } from '@/lib/letters/general-letter-cc';
 
 const PLACEHOLDER_PATTERN = /\{\{(\w+)\}\}/g;
 
@@ -119,29 +124,22 @@ function htmlHasVisibleText(value: string | undefined): boolean {
   );
 }
 
-/** "प्रत" / "Copy" line under the signature, as in the sample letter. */
-function formatCopyToLine(name: string, address: string): string {
-  const addressLine = (address ?? '')
-    .replace(/<br\s*\/?>/gi, ', ')
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) =>
-      line
-        .replace(/<[^>]+>/g, '')
-        .trim()
-        .replace(/,\s*$/, ''),
+/** CC block content: one line for a single CC, numbered lines when there are several. */
+function formatCopyToBlockHtml(lines: string[], locale: LetterLocale): string {
+  if (lines.length <= 1) return escapeHtmlText(lines[0] ?? '');
+  return lines
+    .map(
+      (line, index) =>
+        `<div>${toLocaleDigits(String(index + 1), locale)}) ${escapeHtmlText(line)}</div>`,
     )
-    .filter(Boolean)
-    .join(', ');
-  const holder = (name ?? '').replace(/<[^>]+>/g, '').trim();
-  return escapeHtmlText([holder, addressLine].filter(Boolean).join(', '));
+    .join('');
 }
 
 function appendGeneralCopyToBlock(
   templateHtml: string,
   locale: LetterLocale,
 ): string {
-  const label = locale === 'mr' ? 'प्रत' : 'Copy';
+  const label = locale === 'mr' ? 'प्रत :' : 'CC :';
   const block = `<div class="copy-to" style="margin-top:24px; text-align:left; font-weight:normal; max-width:100%;">${label}<br><div class="recipient-bottom" style="margin-top:0; margin-left:0;">{{copyToBlock}}</div></div>`;
   const close = templateHtml.lastIndexOf('</div>');
   if (close === -1) return `${templateHtml}${block}`;
@@ -222,15 +220,26 @@ function ensureGeneralSandarbhPlaceholder(templateHtml: string): string {
   return `${templateHtml.slice(0, insertAt)}\n  {{sandarbhBlock}}${templateHtml.slice(insertAt)}`;
 }
 
-function formatBelowSignatureBlock(text: string | undefined): string {
+/** Headings already typed at the start of saved enclosure text. */
+const ENCLOSURE_HEADING_RE =
+  /^\s*(?:enclosures?|annexures?|सोबत|संलग्नक|सहपत्रे)(?:\s*[:：-]|\s*$)/i;
+
+function formatBelowSignatureBlock(
+  text: string | undefined,
+  locale: LetterLocale,
+): string {
   const normalized = (text ?? '').replace(/\r\n?/g, '\n');
-  if (!normalized) return '';
+  if (!normalized.trim()) return '';
   // Keep spaces and blank lines the user typed. HTML would otherwise collapse them.
   const html = escapeHtmlText(normalized)
     .replace(/ /g, '&nbsp;')
     .replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;')
     .replace(/\n/g, '<br>');
-  return `<div class="below-signature" style="margin-top:16px; text-align:left; text-indent:0; font-weight:normal; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere;">${html}</div>`;
+  const heading = locale === 'mr' ? 'सोबत :' : 'Enclosures:';
+  const headingHtml = ENCLOSURE_HEADING_RE.test(normalized)
+    ? ''
+    : `<div class="enclosure-heading" style="font-weight:bold;">${heading}</div>`;
+  return `<div class="below-signature" style="margin-top:16px; text-align:left; text-indent:0; font-weight:normal; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere;">${headingHtml}${html}</div>`;
 }
 
 /** Place optional text under the signature on stored general templates. */
@@ -352,18 +361,27 @@ export function buildRenderFields(
       toBlock: formatMultilineHtmlBlock(generalFields.to),
       toBlockSecondary: formatMultilineHtmlBlock(generalFields.toSecondary ?? ''),
       copyTo: generalFields.copyTo ?? '',
-      copyToBlock: formatCopyToLine(
-        generalFields.copyToName ?? '',
-        generalFields.copyToAddress ?? '',
+      copyToBlock: formatCopyToBlockHtml(
+        collectGeneralLetterCcLines(generalFields),
+        locale,
       ),
       sandarbhBlock: formatSandarbhBlock(generalFields.sandarbh, locale),
       salutationBlock: formatSalutationBlock(generalFields.salutation),
-      paragraphsBlock: formatParagraphsBlock(generalFields.paragraphs),
+      paragraphsBlock: formatGeneralLetterBodyBlocksHtml(
+        generalFields,
+        locale,
+        formatParagraphsBlock,
+      ),
       letterTable: '',
-      tableBlock: formatGeneralLetterTableHtml(generalFields.letterTable, locale),
+      tableBlock: parseGeneralLetterBodyBlocks(generalFields.bodyBlocks)
+        ? ''
+        : formatGeneralLetterTableHtml(generalFields.letterTable, locale),
       signatureBlock: formatSignatureBlock(generalFields.signatureParagraphs),
       belowSignature: generalFields.belowSignature ?? '',
-      belowSignatureBlock: formatBelowSignatureBlock(generalFields.belowSignature),
+      belowSignatureBlock: formatBelowSignatureBlock(
+        generalFields.belowSignature,
+        locale,
+      ),
     };
   } else if (formType.startsWith('ration-')) {
     const rationFields = fields as RationLetterFields;
@@ -516,6 +534,30 @@ export function buildRenderFields(
   );
 }
 
+/**
+ * English subject blocks stored in letter templates put "Subject:" and the
+ * subject text in one flow, so wrapped lines return to the left margin.
+ * Lay them out like the Marathi "विषय:" block: the label stays on the left and
+ * every line of the subject text starts at the same indent.
+ */
+function applyEnglishSubjectHangingIndent(templateHtml: string): string {
+  return templateHtml.replace(
+    /<div class="subject"([^>]*)>([\s\S]*?)<\/div>/g,
+    (block, attributes: string, inner: string) => {
+      if (inner.includes('subject-text')) return block;
+      const labelMatch = inner.match(
+        /^\s*<span([^>]*)>\s*(Subject\s*:)\s*<\/span>\s*/,
+      );
+      if (!labelMatch) return block;
+      const body = inner.slice(labelMatch[0].length).trim();
+      const existingStyle = attributes.match(/\sstyle="([^"]*)"/)?.[1] ?? '';
+      const attributesWithoutStyle = attributes.replace(/\sstyle="[^"]*"/, '');
+      const layout = 'display:flex;align-items:flex-start;gap:6px;';
+      return `<div class="subject"${attributesWithoutStyle} style="${existingStyle}${existingStyle && !existingStyle.trim().endsWith(';') ? ';' : ''}${layout}"><span class="subject-label" style="flex:0 0 auto;white-space:nowrap;font-weight:normal;">${labelMatch[2]}</span><span class="subject-text" style="flex:1;min-width:0;text-align:left;font-weight:bold;overflow-wrap:anywhere;">${body}</span></div>`;
+    },
+  );
+}
+
 export function buildRenderedLetterHtml(
   type: LetterType | string,
   templateHtml: string,
@@ -545,6 +587,9 @@ export function buildRenderedLetterHtml(
     formType === 'general' && htmlHasVisibleText(renderFields.copyToBlock)
       ? appendGeneralCopyToBlock(withDualRecipient, locale)
       : withDualRecipient;
-  const contentHtml = renderLetterTemplate(htmlForRender, renderFields);
+  const contentHtml = renderLetterTemplate(
+    applyEnglishSubjectHangingIndent(htmlForRender),
+    renderFields,
+  );
   return wrapLetterWithLetterhead(contentHtml, letterheadUrl, letterheadMode);
 }

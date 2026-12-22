@@ -159,6 +159,7 @@ export const REGISTER_ENTRY_FIELD_LIMITS = {
   assignedPerson: 255,
   assignedPhone: 20,
   remark: 500,
+  cc: 10000,
 } as const;
 
 // Register entry form validation

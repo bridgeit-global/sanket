@@ -84,6 +84,147 @@ export function filterGeneralLetterTableText(
   });
 }
 
+/** One paragraph or table in the ordered body of a general letter. */
+export type GeneralLetterBodyBlock =
+  | { id: string; kind: 'paragraph'; text: string }
+  | { id: string; kind: 'table'; table: GeneralLetterTable };
+
+let bodyBlockSequence = 0;
+
+export function createGeneralLetterBodyBlockId(): string {
+  bodyBlockSequence += 1;
+  return `body-${Date.now().toString(36)}-${bodyBlockSequence}`;
+}
+
+function normalizeBodyTable(value: unknown): GeneralLetterTable | null {
+  if (!value || typeof value !== 'object') return null;
+  return parseGeneralLetterTable(JSON.stringify(value));
+}
+
+/** Restore the ordered paragraph and table blocks. Invalid JSON returns null. */
+export function parseGeneralLetterBodyBlocks(
+  raw: unknown,
+): GeneralLetterBodyBlock[] | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+
+  const blocks: GeneralLetterBodyBlock[] = [];
+  parsed.forEach((item, index) => {
+    if (!item || typeof item !== 'object') return;
+    const record = item as Record<string, unknown>;
+    const id =
+      typeof record.id === 'string' && record.id
+        ? record.id
+        : `body-saved-${index}`;
+    if (record.kind === 'paragraph') {
+      blocks.push({
+        id,
+        kind: 'paragraph',
+        text: typeof record.text === 'string' ? record.text : '',
+      });
+      return;
+    }
+    if (record.kind === 'table') {
+      const table = normalizeBodyTable(record.table);
+      if (table) blocks.push({ id, kind: 'table', table });
+    }
+  });
+  return blocks;
+}
+
+export function serializeGeneralLetterBodyBlocks(
+  blocks: GeneralLetterBodyBlock[],
+): string {
+  return JSON.stringify(blocks);
+}
+
+/**
+ * Blocks for the editor and the letter. Letters saved before ordered blocks
+ * stored paragraphs and one table separately, with the table after the paragraphs.
+ */
+export function resolveGeneralLetterBodyBlocks(fields: {
+  bodyBlocks?: string;
+  paragraphs?: string;
+  letterTable?: string;
+}): GeneralLetterBodyBlock[] {
+  const stored = parseGeneralLetterBodyBlocks(fields.bodyBlocks);
+  if (stored) {
+    return stored.length > 0
+      ? stored
+      : [{ id: 'body-paragraph-0', kind: 'paragraph', text: '' }];
+  }
+
+  const paragraphLines = (fields.paragraphs ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n');
+  const blocks: GeneralLetterBodyBlock[] = (
+    paragraphLines.length > 0 ? paragraphLines : ['']
+  ).map((text, index) => ({
+    id: `body-paragraph-${index}`,
+    kind: 'paragraph' as const,
+    text,
+  }));
+  const table = parseGeneralLetterTable(fields.letterTable ?? '');
+  if (table) {
+    blocks.push({ id: 'body-table-legacy', kind: 'table', table });
+  }
+  return blocks;
+}
+
+export function generalLetterBodyParagraphs(
+  blocks: GeneralLetterBodyBlock[],
+): string {
+  return blocks
+    .filter(
+      (block): block is Extract<GeneralLetterBodyBlock, { kind: 'paragraph' }> =>
+        block.kind === 'paragraph',
+    )
+    .map((block) => block.text.trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function generalLetterBodyFirstTable(
+  blocks: GeneralLetterBodyBlock[],
+): string {
+  const table = blocks.find(
+    (block): block is Extract<GeneralLetterBodyBlock, { kind: 'table' }> =>
+      block.kind === 'table',
+  );
+  return table ? serializeGeneralLetterTable(table.table) : '';
+}
+
+export function filterGeneralLetterBodyBlocks(
+  raw: string,
+  filterText: (value: string) => string,
+): string {
+  const blocks = parseGeneralLetterBodyBlocks(raw);
+  if (!blocks) return '';
+  return serializeGeneralLetterBodyBlocks(
+    blocks.map((block) =>
+      block.kind === 'paragraph'
+        ? { ...block, text: filterText(block.text) }
+        : {
+            ...block,
+            table: {
+              ...block.table,
+              caption: filterText(block.table.caption),
+              columns: block.table.columns.map((column) => filterText(column)),
+              rows: block.table.rows.map((row) =>
+                row.map((cell) => filterText(cell)),
+              ),
+            },
+          },
+    ),
+  );
+}
+
 function escapeHtmlText(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -115,6 +256,33 @@ function formatTableCell(value: string, locale: LetterLocale): string {
   const amount = parseTableAmount(trimmed);
   if (amount !== null) return escapeHtmlText(formatTableAmount(amount, locale));
   return escapeHtmlText(toLocaleDigits(trimmed, locale));
+}
+
+/** Paragraphs and tables in the order the user arranged them. */
+export function formatGeneralLetterBodyBlocksHtml(
+  fields: {
+    bodyBlocks?: string;
+    paragraphs?: string;
+    letterTable?: string;
+  },
+  locale: LetterLocale,
+  formatParagraphs: (paragraphs: string) => string,
+): string {
+  const stored = parseGeneralLetterBodyBlocks(fields.bodyBlocks);
+  if (!stored) {
+    // Older letters keep the table in the separate table block after the paragraphs.
+    return formatParagraphs(fields.paragraphs ?? '');
+  }
+  return stored
+    .map((block) =>
+      block.kind === 'paragraph'
+        ? formatParagraphs(block.text)
+        : formatGeneralLetterTableHtml(
+            serializeGeneralLetterTable(block.table),
+            locale,
+          ),
+    )
+    .join('');
 }
 
 /** HTML inserted after the paragraphs. Empty when the user has not added a table. */

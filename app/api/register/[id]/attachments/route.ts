@@ -10,6 +10,7 @@ import {
 import { hasModuleAccess } from '@/lib/db/queries';
 import { isUserAdmin } from '@/lib/db/cadre-queries';
 import { canAccessInwardRegister } from '@/lib/register/access';
+import { hasLetterComposerModuleAccess } from '@/lib/letters/letter-composer-access';
 import {
   buildAppUploadPath,
   removeStoredPublicUrl,
@@ -92,7 +93,11 @@ export async function POST(
       return NextResponse.json({ error: 'Entry not found' }, { status: 404 });
     }
 
-    const hasAccess = await canAccessEntry(session.user.id, entry.type);
+    // Letter PDFs are attached to outward entries from Letter Generation and Draft Letters.
+    const hasAccess =
+      (await canAccessEntry(session.user.id, entry.type)) ||
+      (entry.type === 'outward' &&
+        (await hasLetterComposerModuleAccess(session.user.id)));
     if (!hasAccess) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

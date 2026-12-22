@@ -5252,6 +5252,7 @@ export async function createRegisterEntry({
   assignedPerson,
   assignedPhone,
   remark,
+  cc,
   govFollowUpMatterId,
   createdBy,
 }: {
@@ -5267,6 +5268,7 @@ export async function createRegisterEntry({
   assignedPerson?: string;
   assignedPhone?: string;
   remark?: string;
+  cc?: string;
   govFollowUpMatterId?: string | null;
   createdBy: string;
 }): Promise<RegisterEntry> {
@@ -5288,6 +5290,7 @@ export async function createRegisterEntry({
           assignedPerson: assignedPerson || null,
           assignedPhone: assignedPhone || null,
           remark: remark || null,
+          cc: cc?.trim() ? cc.trim() : null,
           govFollowUpMatterId: govFollowUpMatterId || null,
           createdBy,
           createdAt: now,
@@ -5379,6 +5382,7 @@ export async function getRegisterEntriesWithAttachments({
   projectStatus,
   documentType,
   assignedPerson,
+  cc,
   search,
   limit = 100,
 }: {
@@ -5389,6 +5393,8 @@ export async function getRegisterEntriesWithAttachments({
   projectStatus?: 'Concept' | 'Proposal' | 'In Progress' | 'Completed';
   documentType?: string;
   assignedPerson?: string;
+  /** Match outward entries whose CC details contain this text. */
+  cc?: string;
   search?: string;
   limit?: number;
 } = {}): Promise<Array<RegisterEntry & { attachments: RegisterAttachment[] }>> {
@@ -5403,6 +5409,11 @@ export async function getRegisterEntriesWithAttachments({
     if (projectStatus) conditions.push(pgSql`mp.status = ${projectStatus}`);
     if (documentType) conditions.push(pgSql`re.document_type = ${documentType}`);
     if (assignedPerson) conditions.push(pgSql`re.assigned_person = ${assignedPerson}`);
+    const ccTerm = cc?.trim();
+    if (ccTerm) {
+      const ccLike = `%${ccTerm.replace(/[%_\\]/g, (character) => `\\${character}`)}%`;
+      conditions.push(pgSql`re.cc ILIKE ${ccLike}`);
+    }
     const searchTerm = search?.trim();
     if (searchTerm) {
       const like = `%${searchTerm}%`;
@@ -5413,6 +5424,7 @@ export async function getRegisterEntriesWithAttachments({
         OR re.assigned_person ILIKE ${like}
         OR re.assigned_phone ILIKE ${like}
         OR re.remark ILIKE ${like}
+        OR re.cc ILIKE ${like}
       )`);
     }
 
@@ -5440,6 +5452,7 @@ export async function getRegisterEntriesWithAttachments({
         re.assigned_person,
         re.assigned_phone,
         re.remark,
+        re.cc,
         re.created_by AS entry_created_by,
         re.created_at AS entry_created_at,
         re.updated_at AS entry_updated_at,
@@ -5476,6 +5489,7 @@ export async function getRegisterEntriesWithAttachments({
             assigned_person: row.assigned_person,
             assigned_phone: row.assigned_phone,
             remark: row.remark,
+            cc: row.cc,
             created_by: row.entry_created_by,
             created_at: row.entry_created_at,
             updated_at: row.entry_updated_at,

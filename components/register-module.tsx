@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { DmyDateInput } from '@/components/ui/dmy-date-input';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import {
@@ -93,6 +94,7 @@ interface RegisterEntry {
   assignedPerson?: string;
   assignedPhone?: string;
   remark?: string | null;
+  cc?: string | null;
   attachments?: Attachment[];
   linkedToAdm?: boolean;
   linkedToProject?: boolean;
@@ -117,6 +119,7 @@ type RegisterFormState = {
   assignedPerson: string;
   assignedPhone: string;
   remark: string;
+  cc: string;
 };
 
 const REMARK_PRESET_OPTIONS: ComboboxOption[] = [
@@ -144,6 +147,7 @@ function createEmptyRegisterForm(
     assignedPerson: '',
     assignedPhone: '',
     remark: '',
+    cc: '',
   };
 }
 
@@ -197,6 +201,7 @@ export function RegisterModule({
     projectStatus: urlState.projectStatus,
     documentType: urlState.documentType,
     assignedPerson: urlState.assignedPerson,
+    cc: urlState.cc,
   });
 
   const syncRegisterUrl = useCallback(
@@ -209,6 +214,7 @@ export function RegisterModule({
           projectStatus: updates.projectStatus ?? filters.projectStatus,
           documentType: updates.documentType ?? filters.documentType,
           assignedPerson: updates.assignedPerson ?? filters.assignedPerson,
+          cc: updates.cc ?? filters.cc,
           search: updates.search ?? searchTerm,
           page: resetPage ? 1 : (updates.page ?? listPage),
           limit: updates.limit ?? listLimit,
@@ -234,6 +240,7 @@ export function RegisterModule({
         projectStatus: next.projectStatus,
         documentType: next.documentType,
         assignedPerson: next.assignedPerson,
+        cc: next.cc,
       },
       options?.resetPage ?? true,
     );
@@ -358,6 +365,9 @@ export function RegisterModule({
       if (filters.assignedPerson && filters.assignedPerson !== 'all') {
         params.set('assignedPerson', filters.assignedPerson);
       }
+      if (type === 'outward' && filters.cc.trim()) {
+        params.set('cc', filters.cc.trim());
+      }
 
       const [entriesRes, projectsRes, documentTypesRes, dispatchersRes] = await Promise.all([
         fetch(`/api/register?${params.toString()}`),
@@ -444,6 +454,7 @@ export function RegisterModule({
           assignedPerson: form.assignedPerson || undefined,
           assignedPhone: form.assignedPhone || undefined,
           remark: form.remark || undefined,
+          cc: type === 'outward' ? form.cc : undefined,
           autoSequence: type === 'outward' ? referenceNumberAutoRef.current : undefined,
         }),
       });
@@ -574,6 +585,7 @@ export function RegisterModule({
       assignedPerson: entry.assignedPerson || '',
       assignedPhone: entry.assignedPhone || '',
       remark: entry.remark || '',
+      cc: entry.cc || '',
     });
   };
 
@@ -599,6 +611,7 @@ export function RegisterModule({
           assignedPerson: form.assignedPerson,
           assignedPhone: form.assignedPhone,
           remark: form.remark || undefined,
+          cc: type === 'outward' ? form.cc : undefined,
         }),
       });
 
@@ -675,6 +688,7 @@ export function RegisterModule({
       (entry.officer || '').toLowerCase().includes(search) ||
       (entry.assignedPerson || '').toLowerCase().includes(search) ||
       (entry.assignedPhone || '').toLowerCase().includes(search) ||
+      (entry.cc || '').toLowerCase().includes(search) ||
       (project?.name || '').toLowerCase().includes(search)
     );
   });
@@ -731,6 +745,7 @@ export function RegisterModule({
                   <th>Officer</th>
                   <th>{t('register.assignedPerson')}</th>
                   <th>{t('register.assignedPhone')}</th>
+                  {type === 'outward' ? <th>{t('register.cc')}</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -752,6 +767,9 @@ export function RegisterModule({
                       <td>{entry.officer || '-'}</td>
                       <td>{entry.assignedPerson || '-'}</td>
                       <td>{entry.assignedPhone || '-'}</td>
+                      {type === 'outward' ? (
+                        <td style={{ whiteSpace: 'pre-line' }}>{entry.cc || '-'}</td>
+                      ) : null}
                     </tr>
                   );
                 })}
@@ -987,6 +1005,20 @@ export function RegisterModule({
                 aria-invalid={!!formErrors.remark}
               />
             </div>
+            {type === 'outward' ? (
+              <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="cc">{t('register.cc')}</Label>
+                <Textarea
+                  id="cc"
+                  value={form.cc}
+                  maxLength={REGISTER_ENTRY_FIELD_LIMITS.cc}
+                  onChange={(event) => setForm({ ...form, cc: event.target.value })}
+                  placeholder={t('register.ccPlaceholder')}
+                  rows={2}
+                  className="min-h-10"
+                />
+              </div>
+            ) : null}
             <div className="space-y-2 md:col-span-4">
               <div className="flex items-center gap-3">
                 <Button
@@ -1177,6 +1209,22 @@ export function RegisterModule({
                   </SelectContent>
                 </Select>
               </div>
+              {type === 'outward' ? (
+                <div className="space-y-2">
+                  <Label htmlFor="filter-cc" className="text-xs text-muted-foreground">
+                    {t('register.ccFilter')}
+                  </Label>
+                  <Input
+                    id="filter-cc"
+                    value={filters.cc}
+                    onChange={(event) =>
+                      updateFilters({ ...filters, cc: event.target.value })
+                    }
+                    placeholder={t('register.ccFilterPlaceholder')}
+                    className="h-10 w-full"
+                  />
+                </div>
+              ) : null}
             </div>
             {filters.projectIds.length > 0 && (
               <div className="flex flex-wrap gap-2">
@@ -1201,7 +1249,7 @@ export function RegisterModule({
                 })}
               </div>
             )}
-            {(filters.startDate || filters.endDate || filters.projectIds.length > 0 || filters.projectStatus !== 'all' || filters.documentType !== 'all' || filters.assignedPerson !== 'all') && (
+            {(filters.startDate || filters.endDate || filters.projectIds.length > 0 || filters.projectStatus !== 'all' || filters.documentType !== 'all' || filters.assignedPerson !== 'all' || filters.cc) && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -1213,6 +1261,7 @@ export function RegisterModule({
                     projectStatus: 'all' as const,
                     documentType: 'all',
                     assignedPerson: 'all',
+                    cc: '',
                   };
                   setFilters(cleared);
                   setListPage(1);
@@ -1339,6 +1388,14 @@ export function RegisterModule({
                           </dt>
                           <dd className="break-words">{entry.assignedPhone || '-'}</dd>
                         </div>
+                        {type === 'outward' && entry.cc ? (
+                          <div className="col-span-2 min-w-0">
+                            <dt className="text-muted-foreground text-xs">
+                              {t('register.cc')}
+                            </dt>
+                            <dd className="whitespace-pre-line break-words">{entry.cc}</dd>
+                          </div>
+                        ) : null}
                       </dl>
                       <Button
                         variant="outline"
@@ -1376,6 +1433,9 @@ export function RegisterModule({
                       <TableHead className="h-auto w-[8%] whitespace-normal px-2 py-2">Officer</TableHead>
                       <TableHead className="h-auto w-[9%] whitespace-normal px-2 py-2">{t('register.assignedPerson')}</TableHead>
                       <TableHead className="h-auto w-[8%] whitespace-normal px-2 py-2">{t('register.assignedPhone')}</TableHead>
+                      {type === 'outward' ? (
+                        <TableHead className="h-auto w-[10%] whitespace-normal px-2 py-2">{t('register.cc')}</TableHead>
+                      ) : null}
                       <TableHead className="no-print h-auto w-[7%] whitespace-normal px-2 py-2">Attachments</TableHead>
                       <TableHead className="no-print h-auto w-[12%] whitespace-normal px-2 py-2 text-right">Actions</TableHead>
                     </TableRow>
@@ -1414,6 +1474,15 @@ export function RegisterModule({
                           <TableCell className="align-top break-words">{entry.officer || '-'}</TableCell>
                           <TableCell className="align-top break-words">{entry.assignedPerson || '-'}</TableCell>
                           <TableCell className="align-top break-words">{entry.assignedPhone || '-'}</TableCell>
+                          {type === 'outward' ? (
+                            <TableCell className="align-top whitespace-pre-line break-words">
+                              {entry.cc ? (
+                                <span className="line-clamp-4" title={entry.cc}>{entry.cc}</span>
+                              ) : (
+                                '-'
+                              )}
+                            </TableCell>
+                          ) : null}
                           <TableCell className="no-print align-top">
                             <Button
                               variant="outline"
@@ -1703,6 +1772,19 @@ export function RegisterModule({
                   aria-invalid={!!formErrors.remark}
                 />
               </div>
+              {type === 'outward' ? (
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="edit-cc">{t('register.cc')}</Label>
+                  <Textarea
+                    id="edit-cc"
+                    value={form.cc}
+                    maxLength={REGISTER_ENTRY_FIELD_LIMITS.cc}
+                    onChange={(event) => setForm({ ...form, cc: event.target.value })}
+                    placeholder={t('register.ccPlaceholder')}
+                    rows={3}
+                  />
+                </div>
+              ) : null}
             </div>
             <div className="sticky bottom-0 -mx-4 flex shrink-0 justify-end gap-2 border-t bg-background p-4 sm:-mx-6">
               <Button

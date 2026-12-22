@@ -5,6 +5,7 @@ export const REGISTER_URL_PARAMS = {
   projectStatus: 'projectStatus',
   documentType: 'documentType',
   assignedPerson: 'assignedPerson',
+  cc: 'cc',
   search: 'search',
   page: 'page',
   limit: 'limit',
@@ -20,6 +21,7 @@ export type RegisterFilterState = {
   projectStatus: 'all' | 'Concept' | 'Proposal' | 'In Progress' | 'Completed';
   documentType: string;
   assignedPerson: string;
+  cc: string;
   search: string;
   page: number;
   limit: number;
@@ -51,6 +53,7 @@ export function parseRegisterFiltersFromSearchParams(
     projectStatus: projectStatus as RegisterFilterState['projectStatus'],
     documentType: params.get(REGISTER_URL_PARAMS.documentType) || 'all',
     assignedPerson: params.get(REGISTER_URL_PARAMS.assignedPerson) || 'all',
+    cc: params.get(REGISTER_URL_PARAMS.cc) ?? '',
     search: params.get(REGISTER_URL_PARAMS.search) ?? '',
     page: parseRegisterPageParam(params.get(REGISTER_URL_PARAMS.page)),
     limit: parseRegisterLimitParam(params.get(REGISTER_URL_PARAMS.limit)),
@@ -91,6 +94,7 @@ export function buildRegisterSearchParams(
     state.assignedPerson,
     !state.assignedPerson || state.assignedPerson === 'all',
   );
+  setOrDelete(REGISTER_URL_PARAMS.cc, state.cc);
   setOrDelete(REGISTER_URL_PARAMS.search, state.search);
 
   if (state.page !== undefined) {
