@@ -122,7 +122,7 @@
       "description": "Generate official letters in PDF format"
     },
     "draftLetters": {
-      "label": "Draft Letters",
+      "label": "DO Letters",
       "description": "Full letter generation (all types, A4/A5/B5, templates, live preview) without beneficiary — not saved to the database yet"
     },
     "votingParticipation": {
@@ -731,7 +731,7 @@
     "description": "Fill in the details manually and generate official letters as PDF.",
     "clientOnly": {
       "hint": "Draft preview only — the letter itself is not saved. Use fields 1–7 in order, then complete the letter form and live preview. When the letter is done, you can add it to the outward register.",
-      "noPersistence": "Database save is turned off for Draft Letters."
+      "noPersistence": "Database save is turned off for DO Letters."
     },
     "backToBeneficiary": "Back to Beneficiary",
     "backToFollowUp": "Back to follow-up",

@@ -153,7 +153,7 @@ export const ALL_MODULES: ModuleDefinition[] = [
   },
   {
     key: 'draft-letters',
-    label: 'Draft Letters',
+    label: 'DO Letters',
     description:
       'All-purpose letter generation — same letter types, paper sizes, and templates as service letters, without a beneficiary',
     route: '/modules/draft-letters',

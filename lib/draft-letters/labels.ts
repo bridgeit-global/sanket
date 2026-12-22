@@ -52,9 +52,9 @@ type LabelKey =
 
 const LABELS: Record<LabelKey, { en: string; mr: string; hi: string }> = {
   title: {
-    en: 'Draft Letters',
-    mr: 'मसुदा पत्रे',
-    hi: 'Draft Letters',
+    en: 'DO Letters',
+    mr: 'DO Letters',
+    hi: 'DO Letters',
   },
   newDraft: { en: 'New draft', mr: 'नवीन मसुदा', hi: 'New draft' },
   backToList: { en: 'All drafts', mr: 'सर्व मसुदे', hi: 'All drafts' },
