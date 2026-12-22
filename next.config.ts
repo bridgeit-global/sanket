@@ -12,9 +12,16 @@ const withSerwist = withSerwistInit({
 const nextConfig: NextConfig = {
   // Chromium for the PDF export engine must stay outside the server bundle.
   serverExternalPackages: ['@sparticuz/chromium', 'playwright-core'],
-  // Fonts the PDF engine embeds are read from disk at runtime.
+  // Files the PDF engine needs at runtime that import tracing cannot see: the
+  // embedded fonts, @sparticuz/chromium's compressed browser binaries, and
+  // playwright-core's lazily required modules. Packages are listed by their
+  // real pnpm path, which is where Node resolves them from.
   outputFileTracingIncludes: {
-    '/api/pdf/export': ['./public/fonts/Noto*.ttf'],
+    '/api/pdf/export': [
+      './public/fonts/Noto*.ttf',
+      './node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
+      './node_modules/.pnpm/playwright-core@*/node_modules/playwright-core/lib/*.js',
+    ],
   },
   images: {
     remotePatterns: [
