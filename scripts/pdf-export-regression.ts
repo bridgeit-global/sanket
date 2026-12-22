@@ -3,18 +3,19 @@
  *
  * Builds the Daily Programme for 23 December 2026 (19 events, three pages)
  * with the real template markup and CSS, exports it through the engine, then
- * re-extracts the text with every extractor installed on this machine
- * (Poppler `pdftotext`, PyMuPDF) and checks each event field survives.
+ * re-extracts the text with every extractor installed on this machine (see
+ * scripts/pdf-extractors.ts: Poppler, PyMuPDF, PDFium, PDFKit, pdf.js) and
+ * checks each event field survives word for word.
  *
  * Usage:
  *   npx tsx scripts/pdf-export-regression.ts [--out tmp/pdf-regression]
  */
-import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { exportPdf, type PdfExpectedField } from '../lib/pdf/engine';
 import { escapeHtml } from '../lib/pdf/engine/html';
+import { availablePdfExtractors } from './pdf-extractors';
 
 type Event = {
   id: string;
@@ -127,29 +128,6 @@ function expectedFields(): PdfExpectedField[] {
   return fields;
 }
 
-function externalExtractors(pdfPath: string): Array<{ name: string; text: string }> {
-  const results: Array<{ name: string; text: string }> = [];
-  const attempts: Array<[string, string, string[]]> = [
-    ['Poppler pdftotext', 'pdftotext', ['-enc', 'UTF-8', pdfPath, '-']],
-    [
-      'PyMuPDF',
-      'python3',
-      ['-c', 'import fitz,sys\nsys.stdout.reconfigure(encoding="utf-8")\nprint("\\n".join(p.get_text() for p in fitz.open(sys.argv[1])))', pdfPath],
-    ],
-  ];
-  for (const [name, command, args] of attempts) {
-    try {
-      results.push({
-        name,
-        text: execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
-      });
-    } catch {
-      console.log(`  (skipped ${name}: not installed)`);
-    }
-  }
-  return results;
-}
-
 async function main() {
   const outIndex = process.argv.indexOf('--out');
   const outDir = path.resolve(outIndex > 0 ? process.argv[outIndex + 1] : 'tmp/pdf-regression');
@@ -178,7 +156,8 @@ async function main() {
   if (result.pageCount !== 3) {
     console.log(`  NOTE: expected 3 pages, got ${result.pageCount}`);
   }
-  for (const extractor of externalExtractors(pdfPath)) {
+  for (const { name, extract } of await availablePdfExtractors(pdfPath)) {
+    const extractor = { name, text: await extract(pdfPath) };
     // Word-exact: only runs of whitespace (line wraps) are folded, so a stray
     // space inside a word or a repeated matra fails the check.
     const words = (value: string) =>

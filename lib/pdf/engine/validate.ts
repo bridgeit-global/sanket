@@ -45,6 +45,11 @@ export type PdfValidationInput = {
   /** Source values from the structured data behind the export. */
   expectedFields?: PdfExpectedField[];
   extracted: ExtractedTextLayer;
+  /**
+   * The text as viewers that ignore ActualText read it: every glyph through
+   * its own ToUnicode entry, in drawing order (PDFKit, pdf.js, PDFium's copy).
+   */
+  glyphText?: string;
   /** Code points the embedded fonts cover. */
   fontCoverage: Set<number>;
 };
@@ -60,6 +65,12 @@ export function validatePdfExport(
   };
 
   const haystack = normalizePdfText(extracted.text);
+  const glyphHaystack =
+    input.glyphText === undefined ? null : normalizePdfText(input.glyphText);
+  const readsFromGlyphs = (needle: string) =>
+    glyphHaystack === null || RTL.test(needle) || glyphHaystack.includes(needle);
+  const GLYPH_ORDER_MESSAGE =
+    'reads wrongly when copied from viewers that ignore ActualText (its glyphs do not spell it in order).';
   const renderedText = input.renderedLines.join('\n');
 
   if (extracted.pageCount === 0) {
@@ -102,7 +113,17 @@ export function validatePdfExport(
 
   for (const expected of input.expectedFields ?? []) {
     const needle = normalizePdfText(expected.value ?? '');
-    if (!needle || haystack.includes(needle)) continue;
+    if (!needle) continue;
+    if (haystack.includes(needle)) {
+      if (!readsFromGlyphs(needle)) {
+        add(
+          expected.field,
+          `"${excerpt(expected.value)}" ${GLYPH_ORDER_MESSAGE}`,
+          expected.recordId,
+        );
+      }
+      continue;
+    }
     if (RTL.test(needle) && containsAllCharacters(haystack, needle)) continue;
     add(
       expected.field,
@@ -113,7 +134,13 @@ export function validatePdfExport(
 
   for (const line of input.renderedLines) {
     const needle = normalizePdfText(line);
-    if (!needle || haystack.includes(needle)) continue;
+    if (!needle) continue;
+    if (haystack.includes(needle)) {
+      if (!readsFromGlyphs(needle)) {
+        add('content', `"${excerpt(line)}" ${GLYPH_ORDER_MESSAGE}`);
+      }
+      continue;
+    }
     // Right-to-left runs are stored in visual order; completeness is checked below.
     if (RTL.test(needle)) continue;
     add(

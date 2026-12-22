@@ -4,7 +4,7 @@ import { launchPdfBrowser } from '@/lib/pdf/engine/chromium';
 import { PDF_FONT_FACES, loadPdfFontCoverage } from '@/lib/pdf/engine/fonts';
 import { buildPdfDocumentHtml } from '@/lib/pdf/engine/html';
 import {
-  consolidateActualTextSpans,
+  repairTextLayer,
   extractTextLayer,
 } from '@/lib/pdf/engine/text-layer';
 import {
@@ -119,14 +119,13 @@ export async function exportPdf(
   const { pdf: rawPdf, renderedLines } = await renderWithChromium(html);
 
   const document = await PDFDocument.load(rawPdf, { updateMetadata: false });
-  consolidateActualTextSpans(document);
+  repairTextLayer(document);
   applyDocumentInfo(document, request.documentInfo, request.fileName);
   const pdf = await document.save({ useObjectStreams: false });
 
   // Validate the bytes that will actually be delivered.
-  const extracted = extractTextLayer(
-    await PDFDocument.load(pdf, { updateMetadata: false }),
-  );
+  const delivered = await PDFDocument.load(pdf, { updateMetadata: false });
+  const extracted = extractTextLayer(delivered);
   const headerLines = (request.header?.lines ?? []).filter((line) => line.trim());
   const issues = validatePdfExport({
     documentType: request.documentType,
@@ -136,6 +135,7 @@ export async function exportPdf(
         : [...headerLines, ...renderedLines],
     expectedFields: request.expectedFields,
     extracted,
+    glyphText: extractTextLayer(delivered, { ignoreActualText: true }).text,
     fontCoverage: await loadPdfFontCoverage(),
   });
 
