@@ -14,6 +14,8 @@ const LEGACY_PREFIX_ALIASES: Record<string, string> = {
   general: 'General',
   सामान्य: 'General',
   vip: 'VIP',
+  व्हीआयपी: 'VIP',
+  व्हिआयपी: 'VIP',
   department: 'Department',
   departmental: 'Department',
   विभाग: 'Department',
@@ -44,7 +46,7 @@ const DOCUMENT_TYPE_LABELS: Record<LetterLocale, Record<string, string>> = {
     General: 'General',
   },
   mr: {
-    VIP: 'VIP',
+    VIP: 'व्हीआयपी',
     Department: 'विभागीय',
     General: 'सामान्य',
   },
@@ -69,6 +71,14 @@ export function documentTypeLabel(
   );
   if (fromMaster) {
     const label = lang === 'mr' ? fromMaster.labelMr : fromMaster.labelEn;
+    // Seed data stored the English "VIP" in label_mr. Show the Marathi spelling.
+    if (
+      lang === 'mr' &&
+      fromMaster.code.toLowerCase() === 'vip' &&
+      label?.trim().toLowerCase() === 'vip'
+    ) {
+      return DOCUMENT_TYPE_LABELS.mr.VIP;
+    }
     if (label?.trim()) return label.trim();
   }
 

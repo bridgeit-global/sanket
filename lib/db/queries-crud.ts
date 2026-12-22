@@ -4214,7 +4214,7 @@ const DEFAULT_DOCUMENT_TYPE_SEEDS: Array<{
   labelMr: string;
   sortOrder: number;
 }> = [
-  { code: 'VIP', labelEn: 'VIP', labelMr: 'VIP', sortOrder: 1 },
+  { code: 'VIP', labelEn: 'VIP', labelMr: 'व्हीआयपी', sortOrder: 1 },
   { code: 'Department', labelEn: 'Department', labelMr: 'विभाग', sortOrder: 2 },
   { code: 'General', labelEn: 'General', labelMr: 'सामान्य', sortOrder: 3 },
   {
