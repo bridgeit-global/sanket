@@ -68,6 +68,7 @@ export function SirProfilePdf({ profile }: SirProfilePdfProps) {
       await exportElementToPdf({
         element: printRef.current,
         fileName,
+        documentType: 'sir-profile',
         captureWidthPx: A4_PORTRAIT_CONTENT_WIDTH_PX,
         destination: 'download',
       });
@@ -89,6 +90,7 @@ export function SirProfilePdf({ profile }: SirProfilePdfProps) {
       const blob = await exportElementToPdf({
         element: printRef.current,
         fileName,
+        documentType: 'sir-profile',
         captureWidthPx: A4_PORTRAIT_CONTENT_WIDTH_PX,
         destination: 'blob',
       });
@@ -163,6 +165,7 @@ export function SirProfilePdf({ profile }: SirProfilePdfProps) {
       const blob = await exportElementToPdf({
         element: printRef.current,
         fileName,
+        documentType: 'sir-profile',
         captureWidthPx: A4_PORTRAIT_CONTENT_WIDTH_PX,
         destination: 'blob',
       });

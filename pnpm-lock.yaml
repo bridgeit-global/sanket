@@ -95,6 +95,9 @@ importers:
       '@serwist/next':
         specifier: ^9.5.11
         version: 9.5.11(next@15.3.6(@opentelemetry/api@1.9.0)(@playwright/test@1.51.0)(react-dom@19.0.0-rc-45804af1-20241021(react@19.0.0-rc-45804af1-20241021))(react@19.0.0-rc-45804af1-20241021))(react@19.0.0-rc-45804af1-20241021)(typescript@5.8.2)
+      '@sparticuz/chromium':
+        specifier: 158.0.1
+        version: 158.0.1
       '@supabase/supabase-js':
         specifier: ^2.108.1
         version: 2.108.1
@@ -191,6 +194,9 @@ importers:
       pdfjs-dist:
         specifier: ^6.4.299
         version: 6.4.299
+      playwright-core:
+        specifier: 1.65.0
+        version: 1.65.0
       postgres:
         specifier: ^3.4.4
         version: 3.4.5
@@ -2072,6 +2078,10 @@ packages:
 
   '@sinclair/typebox@0.25.24':
     resolution: {integrity: sha512-XJfwUVUKDHF5ugKwIcxEgc9k8b7HbznCp6eUfWgu710hMPNIO4aw4/zB5RogDQz8nd6gyCDpU9O/m6qYEWY6yQ==}
+
+  '@sparticuz/chromium@158.0.1':
+    resolution: {integrity: sha512-Dke+49EVhHZTFiaNV65V7+U0WCQMvQp1cDSs14zy5lSPu5hQgkv0Z13L9JOCfTKMGImHEhN9R/BlOugLE+G5Vw==}
+    engines: {node: ^22.17.0 || ^24.0.0 || >=26.0.0}
 
   '@standard-schema/spec@1.0.0':
     resolution: {integrity: sha512-m2bOd0f2RT9k8QJx1JN85cZYyH1RqFBdlwtkSlf4tBDYLCiiZnv1fIIwacK6cqwXavOydf0NPToMQgpKq+dVlA==}
@@ -4508,6 +4518,10 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
+  modern-tar@0.8.7:
+    resolution: {integrity: sha512-q17gyzLiCw2wf/Rcl5c3EA5ynB2hOHb5+qMpbaILOQBaTiBx9bumfXC5sMk0wQrVoLtlBhW77dJTnLArlczsGg==}
+    engines: {node: '>=18.0.0'}
+
   motion-dom@11.18.1:
     resolution: {integrity: sha512-g76KvA001z+atjfxczdRtw/RXOM3OMSdd1f4DL77qCTF/+avrRJiawSG4yDibEQ215sr9kpinSlX2pCTJ9zbhw==}
 
@@ -4851,6 +4865,11 @@ packages:
   playwright-core@1.51.0:
     resolution: {integrity: sha512-x47yPE3Zwhlil7wlNU/iktF7t2r/URR3VLbH6EknJd/04Qc/PSJ0EY3CMXipmglLG+zyRxW6HNo2EGbKLHPWMg==}
     engines: {node: '>=18'}
+    hasBin: true
+
+  playwright-core@1.65.0:
+    resolution: {integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==}
+    engines: {node: '>=20'}
     hasBin: true
 
   playwright@1.51.0:
@@ -7562,6 +7581,10 @@ snapshots:
       - browserslist
 
   '@sinclair/typebox@0.25.24': {}
+
+  '@sparticuz/chromium@158.0.1':
+    dependencies:
+      modern-tar: 0.8.7
 
   '@standard-schema/spec@1.0.0': {}
 
@@ -10334,6 +10357,8 @@ snapshots:
 
   mkdirp@3.0.1: {}
 
+  modern-tar@0.8.7: {}
+
   motion-dom@11.18.1:
     dependencies:
       motion-utils: 11.18.1
@@ -10632,6 +10657,8 @@ snapshots:
   pirates@4.0.6: {}
 
   playwright-core@1.51.0: {}
+
+  playwright-core@1.65.0: {}
 
   playwright@1.51.0:
     dependencies:

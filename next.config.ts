@@ -10,6 +10,12 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
+  // Chromium for the PDF export engine must stay outside the server bundle.
+  serverExternalPackages: ['@sparticuz/chromium', 'playwright-core'],
+  // Fonts the PDF engine embeds are read from disk at runtime.
+  outputFileTracingIncludes: {
+    '/api/pdf/export': ['./public/fonts/Noto*.ttf'],
+  },
   images: {
     remotePatterns: [
       {

@@ -60,9 +60,9 @@
 
 /*
  * PDF export mode:
- * html2canvas renders from screen styles (not `@media print`).
- * During PDF export we temporarily add `pdf-export` to <html>/<body>
- * to apply a print-like styling for `.print-schedule`.
+ * The server-side PDF engine (lib/pdf/engine) renders templates inside a
+ * document whose <html>/<body> carry `pdf-export`, which applies the
+ * print-like styling below.
  */
 html.pdf-export {
     color-scheme: light !important;
@@ -98,7 +98,7 @@ html.pdf-export .print-schedule th {
     print-color-adjust: exact;
 }
 
-/* Daily Programme PDF-only layout overrides (DOM->PDF via html2canvas) */
+/* Daily Programme PDF-only layout overrides */
 html.pdf-export .pdf-daily-programme.print-schedule {
     padding-top: 0 !important;
     font-size: 12pt !important;
@@ -181,7 +181,7 @@ html.pdf-export .pdf-daily-programme .pdf-programme-type {
 
 html.pdf-export .pdf-daily-programme table {
     width: 100%;
-    /* Single-stroke grid for html2canvas (avoids bold inner lines). */
+    /* Single-stroke grid (avoids doubled inner lines). */
     border-collapse: separate;
     border-spacing: 0;
     table-layout: fixed;
@@ -283,8 +283,11 @@ html.pdf-export .pdf-daily-programme .pdf-location .pdf-pin {
     margin-right: 6px;
 }
 
-html.pdf-export .pdf-daily-programme .pdf-muted {
-    opacity: 0.85;
+/* A colour, not opacity: opacity paints the text in a separate layer, which
+   moves it out of reading order in the PDF's text stream. */
+html.pdf-export .pdf-daily-programme .pdf-muted,
+html.pdf-export .pdf-daily-programme .pdf-muted * {
+    color: #262626 !important;
 }
 
 /* Hide non-print elements inside captured subtree */

@@ -46,8 +46,11 @@ import {
   parseDailyProgrammePerson,
   type DailyProgrammePerson,
 } from '@/lib/daily-programme/persons';
-import { exportElementToPdf } from '@/lib/pdf/export-element-to-pdf';
-import { PdfFontLoadError } from '@/lib/pdf/selectable-text';
+import {
+  exportElementToPdf,
+  PdfExportError,
+  type PdfExpectedField,
+} from '@/lib/pdf/export-element-to-pdf';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   closestCenter,
@@ -1031,12 +1034,54 @@ export function DailyProgramme({
       ? `${t('dailyProgramme.title')}-${personLabel}-${dateRangeString}`
       : `${t('dailyProgramme.title')}-${personLabel}`;
 
+    // Source values the server must find in the finished PDF's text layer.
+    const expectedFields: PdfExpectedField[] = [];
+    for (const [dateKey, dayItems] of filteredDateEntries) {
+      expectedFields.push({
+        field: 'date',
+        value: format(parseISO(dateKey), 'EEEE, dd MMM yyyy', { locale: enIN }),
+        recordId: dateKey,
+      });
+      for (const item of dayItems) {
+        const recordId = String(item.id);
+        const start = formatTimePartsForPdf(item.startTime, locale);
+        expectedFields.push({ field: 'title', value: item.title ?? '', recordId });
+        expectedFields.push({
+          field: 'startTime',
+          value: `${start.time} ${start.period}`,
+          recordId,
+        });
+        if (item.endTime) {
+          const end = formatTimePartsForPdf(item.endTime, locale);
+          expectedFields.push({
+            field: 'endTime',
+            value: `${end.time} ${end.period}`,
+            recordId,
+          });
+        }
+        expectedFields.push({
+          field: 'classification',
+          value: getProgrammeTypeLabel(
+            (item.programmeType ?? 'CONSTITUENCY') as 'CONSTITUENCY' | 'OUTSIDE_CONSTITUENCY',
+            t,
+          ),
+          recordId,
+        });
+        if (item.location) {
+          expectedFields.push({ field: 'location', value: item.location, recordId });
+        }
+        if (item.remarks) {
+          expectedFields.push({ field: 'reference', value: item.remarks, recordId });
+        }
+      }
+    }
+
     setIsExportingPdf(true);
-    let textLayerError: unknown = null;
     try {
       await exportElementToPdf({
         element: target,
         fileName,
+        documentType: 'daily-programme',
         format: 'a4',
         orientation: 'portrait',
         marginMm: 10,
@@ -1046,23 +1091,20 @@ export function DailyProgramme({
           drawRule: true,
         },
         footer: { heightMm: 12, showPageNumbers: true },
-        drawContinuationRule: true,
-        scale: 2,
-        selectableText: true,
-        onSelectableTextError: (error) => {
-          textLayerError = error;
-        },
+        documentInfo: { title: fileName },
+        expectedFields,
       });
-      if (textLayerError) {
-        const reason =
-          textLayerError instanceof PdfFontLoadError ? ` ${textLayerError.message}` : '';
-        toast.info(`PDF downloaded, but text and phone links are not copyable.${reason}`);
-      } else {
-        toast.success('PDF downloaded');
-      }
+      toast.success('PDF downloaded');
     } catch (error) {
       console.error('Failed exporting PDF', error);
-      toast.error('Failed to export PDF. Please try a smaller date range.');
+      if (error instanceof PdfExportError && error.isValidationFailure) {
+        const first = error.issues[0];
+        toast.error(
+          `PDF was not generated: its text failed verification${first ? ` (${first.field}: ${first.message})` : ''}.`,
+        );
+      } else {
+        toast.error('Failed to export PDF. Please try again.');
+      }
     } finally {
       setIsExportingPdf(false);
     }
@@ -1682,7 +1724,10 @@ export function DailyProgramme({
               >
                 <div className="pdf-day-header">
                   <div className="pdf-day-left">
-                    <span aria-hidden>📅</span>
+                    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f2937" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="3" y="4" width="18" height="18" rx="2" />
+                      <path d="M16 2v4M8 2v4M3 10h18" />
+                    </svg>
                     <span>{formattedDate}</span>
                   </div>
                   <div className="pdf-day-right">
@@ -1740,7 +1785,9 @@ export function DailyProgramme({
                               </div>
                               {it.location ? (
                                 <div className="pdf-location pdf-muted">
-                                  <span className="pdf-pin" aria-hidden>📍</span>
+                                  <svg className="pdf-pin" aria-hidden width="13" height="13" viewBox="0 0 24 24" fill="#b91c1c" style={{ display: 'inline-block', verticalAlign: '-1px' }}>
+                                    <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" />
+                                  </svg>
                                   <span>{it.location}</span>
                                 </div>
                               ) : null}

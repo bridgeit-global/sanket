@@ -4672,10 +4672,10 @@ export function LetterGeneration({
       return await exportElementToPdf({
         element: exportHost,
         fileName: pdfFileName,
+        documentType: 'letter',
         format: paperSize,
         orientation: 'portrait',
         marginMm: LETTER_PAPER_MARGIN_MM[paperSize],
-        scale: 2,
         captureWidthPx: getLetterPaperContentWidthPx(paperSize),
         destination: 'blob',
         documentInfo: buildLetterPdfDocumentInfo(letter, pdfFileName),
