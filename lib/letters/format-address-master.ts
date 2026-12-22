@@ -213,7 +213,9 @@ function pickPositionTitle(
 
 /**
  * Full recipient line for letter To blocks.
- * Minister types: holder, type label, position, address.
+ * Minister types, multiline: holder on its own line, then
+ * "type label, position," as the first address line, then the address.
+ * Minister types, single line: holder, type label, position, address.
  * Other types: holder + address (legacy school/office/ration behaviour).
  * Holder is bold (`span.var`) for multiline To blocks by default.
  */
@@ -244,10 +246,27 @@ export function formatAddressMasterRecipient(
   if (isMinisterAddressType(parts.addressType)) {
     const typeLabel = pickTypeLabel(parts, locale);
     const position = pickPositionTitle(parts, locale);
+
+    if (options?.multiline) {
+      const designation = [typeLabel, position]
+        .map((value) => escapeAddressHtmlText(value))
+        .filter(Boolean)
+        .join(', ');
+      const designationLine = designation
+        ? /[,，،]$/.test(designation)
+          ? designation
+          : `${designation},`
+        : '';
+      const addressBlock = [designationLine, addressText].filter(Boolean).join('<br>');
+      if (!displayHolder) return addressBlock;
+      if (!addressBlock) return displayHolder;
+      return `${displayHolder},<br>${addressBlock}`;
+    }
+
     const head = [displayHolder, typeLabel, position].filter(Boolean).join(', ');
     if (!head) return addressText;
     if (!addressText) return head;
-    return options?.multiline ? `${head},<br>${addressText}` : `${head}, ${addressText}`;
+    return `${head}, ${addressText}`;
   }
 
   if (!displayHolder) return addressText;

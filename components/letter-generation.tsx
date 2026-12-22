@@ -716,10 +716,16 @@ function generalDefaults(locale: LetterLocale): GeneralLetterFields {
 }
 
 function getGeneralRecipientName(
+  address: Pick<AddressMasterRow, 'name' | 'nameMr'>,
+  locale: LetterLocale,
+): string {
+  return getAddressMasterName(address, locale);
+}
+
+/** Minister designation and department, printed as the first line of the address. */
+function getGeneralMinisterDesignationLine(
   address: Pick<
     AddressMasterRow,
-    | 'name'
-    | 'nameMr'
     | 'addressType'
     | 'typeLabelEn'
     | 'typeLabelMr'
@@ -728,8 +734,7 @@ function getGeneralRecipientName(
   >,
   locale: LetterLocale,
 ): string {
-  const holder = getAddressMasterName(address, locale);
-  if (!isMinisterAddressType(address.addressType)) return holder;
+  if (!isMinisterAddressType(address.addressType)) return '';
   const typeLabel =
     locale === 'mr'
       ? (address.typeLabelMr || address.typeLabelEn || '').trim()
@@ -738,7 +743,28 @@ function getGeneralRecipientName(
     locale === 'mr'
       ? (address.positionTitleMr || address.positionTitleEn || '').trim()
       : (address.positionTitleEn || address.positionTitleMr || '').trim();
-  return [holder, typeLabel, position].filter(Boolean).join(', ');
+  const designation = [typeLabel, position].filter(Boolean).join(', ');
+  if (!designation) return '';
+  return /[,，،]$/.test(designation) ? designation : `${designation},`;
+}
+
+function getGeneralRecipientAddress(
+  address: Pick<
+    AddressMasterRow,
+    | 'addressType'
+    | 'typeLabelEn'
+    | 'typeLabelMr'
+    | 'positionTitleEn'
+    | 'positionTitleMr'
+  > &
+    AddressMasterAddressParts,
+  locale: LetterLocale,
+): string {
+  const addressText = addressHtmlBreaksToNewlines(
+    formatAddressMasterMultiline(address, locale),
+  );
+  const designation = getGeneralMinisterDesignationLine(address, locale);
+  return [designation, addressText].filter(Boolean).join('\n');
 }
 
 function addressHtmlBreaksToNewlines(value: string): string {
@@ -3061,9 +3087,7 @@ export function LetterGeneration({
     if (!selected) return;
     setGeneralToAddressId(selected.id);
     const toName = getGeneralRecipientName(selected, letterLocale);
-    const toAddress = addressHtmlBreaksToNewlines(
-      formatAddressMasterMultiline(selected, letterLocale),
-    );
+    const toAddress = getGeneralRecipientAddress(selected, letterLocale);
     setGeneralFields((prev) => ({
       ...prev,
       toName,
@@ -3089,9 +3113,7 @@ export function LetterGeneration({
     if (!selected) return;
     setGeneralToAddressIdSecondary(selected.id);
     const toNameSecondary = getGeneralRecipientName(selected, letterLocale);
-    const toAddressSecondary = addressHtmlBreaksToNewlines(
-      formatAddressMasterMultiline(selected, letterLocale),
-    );
+    const toAddressSecondary = getGeneralRecipientAddress(selected, letterLocale);
     setGeneralFields((prev) => ({
       ...prev,
       toNameSecondary,
@@ -3132,9 +3154,7 @@ export function LetterGeneration({
     if (!selected) return;
     setGeneralCopyToAddressId(selected.id);
     const copyToName = getGeneralRecipientName(selected, letterLocale);
-    const copyToAddress = addressHtmlBreaksToNewlines(
-      formatAddressMasterMultiline(selected, letterLocale),
-    );
+    const copyToAddress = getGeneralRecipientAddress(selected, letterLocale);
     setGeneralFields((prev) => ({
       ...prev,
       copyToName,

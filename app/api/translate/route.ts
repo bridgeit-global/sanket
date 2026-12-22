@@ -115,11 +115,20 @@ async function transliterateOnce(
     : `Target: ${targetLabel}\n\nText:\n${trimmed}`;
 
   const { text: translatedRaw } = await generateText({
-    model: myProvider.languageModel('artifact-model'),
+    // chat-model is served by OpenRouter (z-ai/glm-5.3-flash).
+    model: myProvider.languageModel('chat-model'),
     maxRetries: 2,
     temperature: 0,
     // Devanagari needs more tokens per Latin character than a 6× heuristic.
-    maxOutputTokens: Math.min(1024, Math.max(128, trimmed.length * 12)),
+    // GLM reasons before answering, and reasoning counts toward this limit.
+    // Leave room for that so the transliteration itself is not cut off.
+    maxOutputTokens: Math.min(4096, Math.max(2048, trimmed.length * 12)),
+    providerOptions: {
+      openai: {
+        // Keep reasoning short so transliteration finishes quickly and completely.
+        reasoningEffort: 'low',
+      },
+    },
     system: SYSTEM_PROMPT,
     prompt,
   });
