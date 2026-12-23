@@ -1326,50 +1326,45 @@ export function RegisterModule({
                             )}
                           </div>
                         </div>
-                        <div className="flex shrink-0 gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            asChild
-                            title={t('govFollowUp.startFollowUp')}
-                          >
-                            <Link
-                              href={`/modules/gov-follow-up?new=1&registerEntryId=${entry.id}`}
-                            >
-                              <PhoneCall className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                          {entry.letterEditHref ? (
+                        <div className="flex shrink-0 flex-col items-end gap-1">
+                          <div className="flex shrink-0 gap-1">
                             <Button
                               variant="ghost"
                               size="sm"
                               asChild
-                              title={t('register.editLetter')}
+                              title={t('govFollowUp.startFollowUp')}
                             >
                               <Link
-                                href={entry.letterEditHref}
-                                aria-label={t('register.editLetter')}
+                                href={`/modules/gov-follow-up?new=1&registerEntryId=${entry.id}`}
                               >
-                                <FilePenLine className="h-4 w-4" />
+                                <PhoneCall className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => startEditEntry(entry)}
+                              title="Edit entry"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteEntry(entry.id)}
+                              title="Delete entry"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                          {entry.letterEditHref ? (
+                            <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 px-2 text-xs">
+                              <Link href={entry.letterEditHref}>
+                                <FilePenLine className="h-3.5 w-3.5 shrink-0" />
+                                {t('register.editLetter')}
                               </Link>
                             </Button>
                           ) : null}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => startEditEntry(entry)}
-                            title="Edit entry"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteEntry(entry.id)}
-                            title="Delete entry"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
                         </div>
                       </div>
                       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
@@ -1520,50 +1515,48 @@ export function RegisterModule({
                             </Button>
                           </TableCell>
                           <TableCell className="no-print align-top text-right">
-                            <div className="flex justify-end gap-0.5">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                asChild
-                                title={t('govFollowUp.startFollowUp')}
-                              >
-                                <Link
-                                  href={`/modules/gov-follow-up?new=1&registerEntryId=${entry.id}`}
-                                >
-                                  <PhoneCall className="h-4 w-4" />
-                                </Link>
-                              </Button>
-                              {entry.letterEditHref ? (
+                            <div className="flex flex-col items-end gap-1">
+                              <div className="flex justify-end gap-0.5">
                                 <Button
                                   variant="ghost"
                                   size="sm"
+                                  className="px-2"
                                   asChild
-                                  title={t('register.editLetter')}
+                                  title={t('govFollowUp.startFollowUp')}
                                 >
                                   <Link
-                                    href={entry.letterEditHref}
-                                    aria-label={t('register.editLetter')}
+                                    href={`/modules/gov-follow-up?new=1&registerEntryId=${entry.id}`}
                                   >
-                                    <FilePenLine className="h-4 w-4" />
+                                    <PhoneCall className="h-4 w-4" />
+                                  </Link>
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="px-2"
+                                  onClick={() => startEditEntry(entry)}
+                                  title="Edit entry"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="px-2"
+                                  onClick={() => handleDeleteEntry(entry.id)}
+                                  title="Delete entry"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                              {entry.letterEditHref ? (
+                                <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 px-2 text-xs">
+                                  <Link href={entry.letterEditHref}>
+                                    <FilePenLine className="h-3.5 w-3.5 shrink-0" />
+                                    {t('register.editLetter')}
                                   </Link>
                                 </Button>
                               ) : null}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => startEditEntry(entry)}
-                                title="Edit entry"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleDeleteEntry(entry.id)}
-                                title="Delete entry"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
