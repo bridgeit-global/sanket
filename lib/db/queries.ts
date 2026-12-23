@@ -213,6 +213,8 @@ export {
   getRegisterEntriesWithAttachments,
   getRegisterEntriesByProjectId,
   getRegisterEntryById,
+  getOutwardEntryByReferenceNo,
+  getLetterSourcesByReferenceNos,
   updateRegisterEntry,
   deleteRegisterEntry,
   getRegisterAttachments,

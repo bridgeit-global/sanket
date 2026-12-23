@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Printer, Paperclip, Search, X, Upload, Edit, Trash2, FileType, PhoneCall } from 'lucide-react';
+import { Printer, Paperclip, Search, X, Upload, Edit, Trash2, FilePenLine, FileType, PhoneCall } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { RegisterAttachmentDialog } from '@/components/register-attachment-dialog';
@@ -98,6 +98,8 @@ interface RegisterEntry {
   attachments?: Attachment[];
   linkedToAdm?: boolean;
   linkedToProject?: boolean;
+  /** Set when the entry's letter can be opened for editing. */
+  letterEditHref?: string;
 }
 
 interface Project {
@@ -1337,6 +1339,21 @@ export function RegisterModule({
                               <PhoneCall className="h-4 w-4" />
                             </Link>
                           </Button>
+                          {entry.letterEditHref ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              asChild
+                              title={t('register.editLetter')}
+                            >
+                              <Link
+                                href={entry.letterEditHref}
+                                aria-label={t('register.editLetter')}
+                              >
+                                <FilePenLine className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                          ) : null}
                           <Button
                             variant="ghost"
                             size="sm"
@@ -1516,6 +1533,21 @@ export function RegisterModule({
                                   <PhoneCall className="h-4 w-4" />
                                 </Link>
                               </Button>
+                              {entry.letterEditHref ? (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  asChild
+                                  title={t('register.editLetter')}
+                                >
+                                  <Link
+                                    href={entry.letterEditHref}
+                                    aria-label={t('register.editLetter')}
+                                  >
+                                    <FilePenLine className="h-4 w-4" />
+                                  </Link>
+                                </Button>
+                              ) : null}
                               <Button
                                 variant="ghost"
                                 size="sm"

@@ -27,6 +27,32 @@ function replaceReferenceInHtml(
     .join(newWestern);
 }
 
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const session = await auth();
+    const modules = (session?.user?.modules as string[]) || [];
+    if (!session?.user || !hasLetterComposerSessionAccess(modules)) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { id } = await params;
+    const letter = await getLetterById(id);
+    if (!letter) {
+      return NextResponse.json({ error: 'Letter not found' }, { status: 404 });
+    }
+    return NextResponse.json({ letter });
+  } catch (error) {
+    console.error('Error fetching letter:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch letter' },
+      { status: 500 },
+    );
+  }
+}
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -47,14 +73,18 @@ export async function PATCH(
     if (!existing) {
       return NextResponse.json({ error: 'Letter not found' }, { status: 404 });
     }
-    if (existing.status === 'submitted') {
+
+    const body = await request.json();
+    // Issued letters stay locked against draft saves (for example from a stale
+    // tab). The composer sends this flag only from its "edit issued letter" mode.
+    const editSubmitted = body?.editSubmitted === true;
+    if (existing.status === 'submitted' && !editSubmitted) {
       return NextResponse.json(
         { error: 'Submitted letters cannot be edited' },
         { status: 409 },
       );
     }
 
-    const body = await request.json();
     const {
       letterType,
       letterLocale,
@@ -113,6 +143,7 @@ export async function PATCH(
       fields: nextFields,
       renderedHtml: nextHtml,
       paperSize: resolveLetterPaperSize(paperSize, letterType),
+      allowSubmitted: editSubmitted,
     });
 
     if ('error' in result) {

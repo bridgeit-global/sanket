@@ -7,6 +7,7 @@ import {
   getGovFollowUpMatterById,
   getLetterByReferenceNo,
   getLetters,
+  getRegisterEntryById,
   resolveDocumentTypeReferenceForSave,
 } from '@/lib/db/queries';
 import { toWesternDigits, toLocaleDigits } from '@/lib/locale-digits';
@@ -64,7 +65,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ letters });
     }
 
-    const letters = await getLetters({ limit, beneficiaryServiceId });
+    const letters = await getLetters({
+      limit,
+      beneficiaryServiceId,
+      standaloneOnly: searchParams.get('standalone') === '1',
+    });
     return NextResponse.json({ letters });
   } catch (error) {
     console.error('Error fetching letters:', error);
@@ -97,6 +102,7 @@ export async function POST(request: NextRequest) {
       paperSize,
       beneficiaryServiceId,
       govFollowUpMatterId,
+      outwardRegisterEntryId,
     } = body ?? {};
 
     if (!letterType || !letterLocale || !title || !renderedHtml) {
@@ -104,6 +110,37 @@ export async function POST(request: NextRequest) {
         { error: 'letterType, letterLocale, title, and renderedHtml are required' },
         { status: 400 },
       );
+    }
+
+    // DO letters are stored once they are in the outward register, under the
+    // reference that register already assigned, so they can be edited later.
+    if (outwardRegisterEntryId) {
+      const entry = await getRegisterEntryById(String(outwardRegisterEntryId));
+      if (!entry || entry.type !== 'outward' || !entry.refNo) {
+        return NextResponse.json(
+          { error: 'Outward register entry not found' },
+          { status: 404 },
+        );
+      }
+      if (await getLetterByReferenceNo(entry.refNo)) {
+        return NextResponse.json(
+          { error: 'referenceNo already exists' },
+          { status: 409 },
+        );
+      }
+      const letter = await createLetter({
+        letterMasterId: letterMasterId ? String(letterMasterId) : null,
+        letterType: String(letterType),
+        letterLocale: String(letterLocale),
+        referenceNo: entry.refNo,
+        title: String(title),
+        fields: fields && typeof fields === 'object' ? fields : {},
+        renderedHtml: String(renderedHtml),
+        paperSize: resolveLetterPaperSize(paperSize, letterType),
+        createdBy: session.user.id,
+        status: 'submitted',
+      });
+      return NextResponse.json({ letter }, { status: 201 });
     }
 
     const linkedServiceId =

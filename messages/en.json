@@ -123,7 +123,7 @@
     },
     "draftLetters": {
       "label": "DO Letters",
-      "description": "Full letter generation (all types, A4/A5/B5, templates, live preview) without beneficiary — not saved to the database yet"
+      "description": "Full letter generation (all types, A4/A5/B5, templates, live preview) without beneficiary — saved when added to the outward register"
     },
     "votingParticipation": {
       "label": "Voting Participation",
@@ -192,6 +192,7 @@
     "profileNotFound": "Voter not found in database. Please provide details to create a new voter profile."
   },
   "register": {
+    "editLetter": "Edit letter",
     "inward": "Inward Register",
     "outward": "Outward Register",
     "printRegister": "Print Register",
@@ -730,7 +731,10 @@
     "title": "Letter Generation",
     "description": "Fill in the details manually and generate official letters as PDF.",
     "clientOnly": {
-      "hint": "Draft preview only — the letter itself is not saved. Use fields 1–7 in order, then complete the letter form and live preview. When the letter is done, you can add it to the outward register.",
+      "hint": "Letters are not saved while you write them. Use fields 1–7 in order, then complete the letter form and live preview. When the letter is done, add it to the outward register. From then on you can edit it from the list above or from the outward register.",
+      "issuedTitle": "Recent outward letters",
+      "issuedDescription": "DO letters in the outward register. Edit one to change its content, paper size or template.",
+      "issuedEmpty": "No DO letters yet. A letter appears here once you add it to the outward register. Letters added before this list existed have only a PDF and cannot be edited here.",
       "noPersistence": "Database save is turned off for DO Letters."
     },
     "backToBeneficiary": "Back to Beneficiary",
@@ -1126,6 +1130,15 @@
       }
     },
     "savedLetters": {
+      "storeForEditError": "The letter is in the outward register, but it could not be stored for later editing.",
+      "saveChanges": "Save changes",
+      "savingChanges": "Saving changes…",
+      "changesSaved": "Changes saved. This letter is not in the outward register.",
+      "changesSavedOutward": "Changes saved and the outward register updated.",
+      "changesSaveError": "The changes were not fully saved. Please save again.",
+      "cancelEdit": "Cancel edit",
+      "editingIssuedTitle": "Editing outward letter {referenceNo}",
+      "editingIssuedDescription": "The reference number stays the same. Saving updates the outward register and adds the new PDF there; the earlier PDF is kept.",
       "title": "Saved Letters",
       "description": "Save generated letters to the database and reuse them later. A PDF copy is stored in Storage.",
       "sectionTitle": "Letter history",

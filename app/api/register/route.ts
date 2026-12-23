@@ -6,6 +6,7 @@ import {
   createRegisterEntry,
   getDocumentTypeByCode,
   resolveDocumentTypeReferenceForSave,
+  getLetterSourcesByReferenceNos,
   registerReferenceExists,
   hasModuleAccess,
 } from '@/lib/db/queries';
@@ -28,6 +29,38 @@ function normalizeRegisterCc(value: unknown): string | undefined | null {
     .map((line) => line.trim())
     .filter(Boolean);
   return lines.length > 0 ? lines.join('\n') : null;
+}
+
+/** Add an edit link to outward entries whose letter the user may edit. */
+async function withLetterEditLinks<
+  T extends { type: 'inward' | 'outward'; refNo: string | null },
+>(entries: T[], userId: string): Promise<Array<T & { letterEditHref?: string }>> {
+  const refs = entries.flatMap((entry) =>
+    entry.type === 'outward' && entry.refNo ? [entry.refNo] : [],
+  );
+  if (refs.length === 0) return entries;
+
+  const [canEditServiceLetters, canEditDoLetters] = await Promise.all([
+    hasModuleAccess(userId, 'letter-generation'),
+    hasModuleAccess(userId, 'draft-letters'),
+  ]);
+  if (!canEditServiceLetters && !canEditDoLetters) return entries;
+
+  const letters = await getLetterSourcesByReferenceNos(refs);
+  return entries.map((entry) => {
+    const letter =
+      entry.type === 'outward' && entry.refNo
+        ? letters.get(entry.refNo)
+        : undefined;
+    if (!letter) return entry;
+    const canEdit = letter.isDoLetter ? canEditDoLetters : canEditServiceLetters;
+    if (!canEdit) return entry;
+    const page = letter.isDoLetter ? 'draft-letters' : 'letter-generation';
+    return {
+      ...entry,
+      letterEditHref: `/modules/${page}?letterId=${encodeURIComponent(letter.letterId)}&edit=1`,
+    };
+  });
 }
 
 export async function GET(request: NextRequest) {
@@ -122,7 +155,11 @@ export async function GET(request: NextRequest) {
       limit,
     });
 
-    return NextResponse.json(entries);
+    return NextResponse.json(
+      type === 'inward'
+        ? entries
+        : await withLetterEditLinks(entries, session.user.id),
+    );
   } catch (error) {
     console.error('Error fetching register entries:', error);
     return NextResponse.json(

@@ -4732,6 +4732,7 @@ export async function createLetter({
   createdBy,
   beneficiaryServiceId,
   govFollowUpMatterId,
+  status = 'draft',
 }: {
   letterMasterId?: string | null;
   letterType: string;
@@ -4744,6 +4745,8 @@ export async function createLetter({
   createdBy?: string | null;
   beneficiaryServiceId?: string | null;
   govFollowUpMatterId?: string | null;
+  /** `submitted` for a letter that is already in the outward register. */
+  status?: 'draft' | 'submitted';
 }): Promise<Letter> {
   try {
     const { resolveLetterPaperSize } = await import('@/lib/letters/paper-size');
@@ -4760,7 +4763,8 @@ export async function createLetter({
           fields,
           renderedHtml,
           paperSize: resolveLetterPaperSize(paperSize, letterType),
-          status: 'draft',
+          status,
+          submittedAt: status === 'submitted' ? now : null,
           createdBy: createdBy || null,
           beneficiaryServiceId: beneficiaryServiceId || null,
           govFollowUpMatterId: govFollowUpMatterId || null,
@@ -4787,7 +4791,7 @@ export async function getLetters({
   limit?: number;
   beneficiaryServiceId?: string;
   govFollowUpMatterId?: string;
-  /** Letters with no beneficiary service and no gov follow-up matter. */
+  /** Issued DO letters: no beneficiary service and no gov follow-up matter. */
   standaloneOnly?: boolean;
 } = {}): Promise<Array<Letter>> {
   try {
@@ -4805,7 +4809,8 @@ export async function getLetters({
     if (standaloneOnly) {
       query = query
         .is('beneficiary_service_id', null)
-        .is('gov_follow_up_matter_id', null);
+        .is('gov_follow_up_matter_id', null)
+        .eq('status', 'submitted');
     }
     const { data, error } = await query;
     throwOnSupabaseError(error, 'Failed to get letters');
@@ -4920,6 +4925,7 @@ export async function updateLetterDraft({
   fields,
   renderedHtml,
   paperSize,
+  allowSubmitted = false,
 }: {
   id: string;
   letterMasterId?: string | null;
@@ -4929,15 +4935,16 @@ export async function updateLetterDraft({
   fields: unknown;
   renderedHtml: string;
   paperSize?: 'a4' | 'a5' | 'b5';
+  /** Set only for a deliberate edit of an issued letter. Its status is kept. */
+  allowSubmitted?: boolean;
 }): Promise<LetterDraftUpdateResult> {
   try {
+    const editableStatuses: string[] = allowSubmitted
+      ? [...EDITABLE_LETTER_STATUSES, 'submitted']
+      : [...EDITABLE_LETTER_STATUSES];
     const existing = await getLetterById(id);
     if (!existing) return { error: 'not_found' };
-    if (
-      !EDITABLE_LETTER_STATUSES.includes(
-        existing.status as (typeof EDITABLE_LETTER_STATUSES)[number],
-      )
-    ) {
+    if (!editableStatuses.includes(existing.status)) {
       return { error: 'locked' };
     }
 
@@ -4958,7 +4965,7 @@ export async function updateLetterDraft({
         }),
       )
       .eq('id', id)
-      .in('status', [...EDITABLE_LETTER_STATUSES])
+      .in('status', editableStatuses)
       .select('*')
       .single();
     throwOnSupabaseError(error, 'Failed to update letter draft');
@@ -5605,6 +5612,66 @@ export async function getRegisterEntryById(id: string): Promise<RegisterEntry | 
   }
 }
 
+/** Outward entry that carries a letter's reference number, if it is registered. */
+export async function getOutwardEntryByReferenceNo(
+  referenceNo: string,
+): Promise<RegisterEntry | null> {
+  const normalized = referenceNo.trim();
+  if (!normalized) return null;
+  try {
+    const { data, error } = await supabase
+      .from(TABLES.registerEntry)
+      .select('*')
+      .eq('type', 'outward')
+      .eq('ref_no', normalized)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    throwOnSupabaseError(error, 'Failed to get outward entry by reference');
+    return data ? mapRegisterEntryRow(data) : null;
+  } catch (error) {
+    if (error instanceof ChatSDKError) throw error;
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get outward entry by reference',
+    );
+  }
+}
+
+/** Letter id behind each outward reference, and whether it is a DO letter. */
+export async function getLetterSourcesByReferenceNos(
+  referenceNos: string[],
+): Promise<Map<string, { letterId: string; isDoLetter: boolean }>> {
+  const result = new Map<string, { letterId: string; isDoLetter: boolean }>();
+  if (referenceNos.length === 0) return result;
+  try {
+    const rows = await pgSql`
+      SELECT
+        id,
+        reference_no,
+        (
+          status = 'submitted'
+          AND beneficiary_service_id IS NULL
+          AND gov_follow_up_matter_id IS NULL
+        ) AS is_do_letter
+      FROM "Letter"
+      WHERE reference_no = ANY(${referenceNos})
+    `;
+    for (const row of rows) {
+      result.set(String(row.reference_no), {
+        letterId: String(row.id),
+        isDoLetter: Boolean(row.is_do_letter),
+      });
+    }
+    return result;
+  } catch {
+    throw new ChatSDKError(
+      'bad_request:database',
+      'Failed to get letters for register entries',
+    );
+  }
+}
+
 export async function updateRegisterEntry(
   id: string,
   data: Partial<Omit<RegisterEntry, 'id' | 'createdBy' | 'createdAt'>>,
@@ -5635,18 +5702,42 @@ export async function deleteRegisterEntry(id: string): Promise<void> {
         ? await sequenceReleaseFromReference(existing.refNo)
         : null;
 
+    let letterPdfPaths: string[] = [];
     await pgSql.begin(async (tx) => {
       const deleted = await tx<{ id: string }[]>`
         DELETE FROM "RegisterEntry"
         WHERE id = ${id}::uuid
         RETURNING id
       `;
+      // A DO letter exists only as the editable source of its outward entry.
+      // Remove it with the entry, before releasing the number it holds.
+      if (deleted.length > 0 && existing?.type === 'outward' && existing.refNo) {
+        const letters = await tx<{ pdf_storage_path: string | null }[]>`
+          DELETE FROM "Letter"
+          WHERE reference_no = ${existing.refNo}
+            AND status = 'submitted'
+            AND beneficiary_service_id IS NULL
+            AND gov_follow_up_matter_id IS NULL
+          RETURNING pdf_storage_path
+        `;
+        letterPdfPaths = letters.flatMap((row) => row.pdf_storage_path ?? []);
+      }
       if (deleted.length > 0 && release) {
         await tx`
           SELECT public.release_document_type_sequence(${release.code}, ${release.seq})
         `;
       }
     });
+
+    if (letterPdfPaths.length > 0) {
+      const { LETTER_PDF_BUCKET } = await import('@/lib/letters/pdf-storage');
+      const { error: storageError } = await supabase.storage
+        .from(LETTER_PDF_BUCKET)
+        .remove(letterPdfPaths);
+      if (storageError) {
+        console.error('Failed to delete letter PDF from storage', storageError);
+      }
+    }
   } catch (error) {
     if (error instanceof ChatSDKError) throw error;
     throw new ChatSDKError('bad_request:database', 'Failed to delete register entry');

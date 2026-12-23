@@ -203,6 +203,7 @@ import {
   sanitizeAddressPartsLocations,
   type AddressMasterAddressParts,
 } from '@/lib/letters/format-address-master';
+import { restoreLetterAddress } from '@/lib/letters/restore-letter-address';
 import { isMinisterAddressType } from '@/lib/letters/address-types';
 import { isAddressVisibleForLetterDate } from '@/lib/letters/address-date-visibility';
 import {
@@ -1688,13 +1689,17 @@ export function LetterGeneration({
   prefill,
   initialLetterType,
   initialLetterId,
+  initialEditLetter = false,
   catalogServiceId,
   service,
 }: {
   isAdmin?: boolean;
   /** All-purpose composer: no beneficiary service (Draft Letters module). */
   standalone?: boolean;
-  /** Preview and masters only — do not save letters, addresses, or outward to the DB. */
+  /**
+   * DO letters: no drafts and no address auto-save. A letter is stored only when
+   * it is added to the outward register, so it can be edited afterwards.
+   */
   clientOnly?: boolean;
   beneficiaryServiceId?: string;
   govFollowUpMatterId?: string;
@@ -1707,6 +1712,8 @@ export function LetterGeneration({
   initialLetterType?: string;
   /** Saved letter to select when opening the page from a notification. */
   initialLetterId?: string;
+  /** Open `initialLetterId` for editing even when it is already submitted. */
+  initialEditLetter?: boolean;
   /** ServiceCatalog row id — used to deep-link “link letter type”. */
   catalogServiceId?: string;
   service?: BeneficiaryServiceInfo;
@@ -1774,6 +1781,14 @@ export function LetterGeneration({
     string | null
   >(null);
   const lastOutwardRegisteredRefNo = useRef('');
+  const lastOutwardRegisteredEntryId = useRef('');
+  /** Letter as it was opened; register changes are worked out against this. */
+  const editBaselineRef = useRef<SavedLetterRow | null>(null);
+  /** Paper size of the letter being edited; wins over the template default. */
+  const editingPaperSizeRef = useRef<LetterPaperSize | null>(null);
+  const [isSavingIssuedEdit, setIsSavingIssuedEdit] = useState(false);
+  /** Templates and addresses have loaded, so a saved letter can be opened. */
+  const [referenceDataReady, setReferenceDataReady] = useState(false);
   const [downloadingLetterId, setDownloadingLetterId] = useState<string | null>(
     null,
   );
@@ -2184,6 +2199,8 @@ export function LetterGeneration({
         const json = await res.json();
         if (!res.ok) throw new Error(json?.error || 'Failed to load reference sequence');
         if (requestId !== referenceSequenceRequestId.current) return;
+        // A saved letter keeps its own number while it is being edited.
+        if (editingLetterIdRef.current) return;
         if (!force && !referenceNumberAutoRef.current) return;
         referenceNumberAutoRef.current = true;
         syncReferenceFields(
@@ -2205,6 +2222,10 @@ export function LetterGeneration({
     }
 
     const prevLocale = prevLetterLocaleRef.current;
+    // Without a language change this only re-applies defaults and address
+    // masters. On a saved letter that would rewrite text nobody touched; the
+    // address pickers already update the letter themselves.
+    if (editingLetterIdRef.current && prevLocale === letterLocale) return;
     const prevAutoDate = todayDisplay(prevLocale);
     const nextAutoDate = todayDisplay(letterLocale);
 
@@ -3430,7 +3451,9 @@ export function LetterGeneration({
         ? `/api/letters?govFollowUpMatterId=${encodeURIComponent(govFollowUpMatterId)}`
         : beneficiaryServiceId
           ? `/api/letters?limit=50&beneficiaryServiceId=${encodeURIComponent(beneficiaryServiceId)}`
-          : '/api/letters?limit=50';
+          : clientOnly
+            ? '/api/letters?limit=50&standalone=1'
+            : '/api/letters?limit=50';
       const res = await fetch(query);
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || 'Failed to fetch letters');
@@ -3445,15 +3468,13 @@ export function LetterGeneration({
   };
 
   useEffect(() => {
-    if (!clientOnly) {
-      void refreshSavedLetters();
-    } else {
-      setSavedLettersFetched(true);
-    }
-    void refreshLetterMasters();
-    void refreshLetterTypes();
-    void refreshAddresses();
-    void refreshDocumentTypes();
+    void refreshSavedLetters();
+    void Promise.all([
+      refreshLetterMasters(),
+      refreshLetterTypes(),
+      refreshAddresses(),
+      refreshDocumentTypes(),
+    ]).then(() => setReferenceDataReady(true));
     // Preload reference numbers already present in the outward register so the
     // "Add to Outward" action stays disabled across reloads.
     void (async () => {
@@ -3478,10 +3499,20 @@ export function LetterGeneration({
   const generalLetterForm = formTab === 'general';
 
   useEffect(() => {
+    const issued = editBaselineRef.current;
+    // Service letters used to be issued in English too; editing keeps the language.
+    if (
+      editingLetterId &&
+      issued &&
+      letterIsSubmitted(issued.status) &&
+      issued.letterType === activeTab
+    ) {
+      return;
+    }
     if (!generalLetterForm && letterLocale !== 'mr') {
       setLetterLocale('mr');
     }
-  }, [generalLetterForm, letterLocale]);
+  }, [generalLetterForm, letterLocale, editingLetterId, activeTab]);
 
   const wardIssueComboboxOptions = useMemo(
     () =>
@@ -3731,21 +3762,22 @@ export function LetterGeneration({
     });
   }, [mastersForActive]);
 
-  useEffect(() => {
-    const typeDefault = getDefaultLetterPaperSize(activeTab);
-    if (!activeLetterMaster) {
-      setPaperSizeDraft(typeDefault);
-      return;
-    }
-    const masterSize = resolveLetterPaperSize(activeLetterMaster.paperSize, activeTab);
+  const templatePaperSize = useMemo(() => {
     // Ward was seeded as A4 before the default moved to A5 — prefer type default
     // until LetterMaster paper_size is synced.
-    if (isWardLetterType(activeTab)) {
-      setPaperSizeDraft(typeDefault);
-      return;
+    if (!activeLetterMaster || isWardLetterType(activeTab)) {
+      return getDefaultLetterPaperSize(activeTab);
     }
-    setPaperSizeDraft(masterSize);
+    return resolveLetterPaperSize(activeLetterMaster.paperSize, activeTab);
   }, [activeLetterMaster, activeTab]);
+
+  useEffect(() => {
+    setPaperSizeDraft(
+      editingPaperSizeRef.current
+        ? resolveLetterPaperSize(editingPaperSizeRef.current, activeTab)
+        : templatePaperSize,
+    );
+  }, [activeLetterMaster, activeTab, templatePaperSize]);
 
   const activeTemplateHtml =
     activeLetterMaster?.templateHtml?.trim() ||
@@ -3932,6 +3964,7 @@ export function LetterGeneration({
   // General letters keep a selectable document type (default still from family).
   // Follow-up letters also follow the family default when the type changes.
   useEffect(() => {
+    if (editingLetterIdRef.current) return;
     if (!lockFixedFields && !govFollowUpMatterId) return;
     if (lockFixedFields && resolveLetterFormBase(activeTab) === 'general') return;
     const nextPrefix = documentTypeForLetterType(activeTab);
@@ -4736,6 +4769,26 @@ export function LetterGeneration({
     return `/modules/io-register?${params.toString()}`;
   };
 
+  /** Outward register values that come from the letter's own content. */
+  const deriveOutwardDetails = (letter: SavedLetterRow) => {
+    const fields = (letter.fields ?? {}) as Record<string, unknown>;
+    const text = (key: string) =>
+      typeof fields[key] === 'string' ? (fields[key] as string) : '';
+    return {
+      date: parseFlexibleDateToYmd(toWesternDigits(text('date'))) ?? '',
+      fromTo: deriveOutwardRecipient(letter),
+      subject: deriveLetterSubject(letter),
+      cc: formatCcForRegister(
+        collectGeneralLetterCcLines({
+          copyToName: text('copyToName'),
+          copyToAddress: text('copyToAddress'),
+          copyTo: text('copyTo'),
+          ccRecipients: text('ccRecipients'),
+        }),
+      ),
+    };
+  };
+
   /** Create an outward register entry for the saved letter and attach its PDF. */
   const registerLetterInOutward = async (
     letter: SavedLetterRow,
@@ -4743,22 +4796,7 @@ export function LetterGeneration({
     options?: { reportForbidden?: boolean },
   ): Promise<boolean> => {
     const parsed = parseReference(letter.referenceNo || '');
-    const fields = (letter.fields ?? {}) as Record<string, unknown>;
-    const letterDate =
-      typeof fields.date === 'string'
-        ? parseFlexibleDateToYmd(toWesternDigits(fields.date))
-        : null;
-    const dateString = letterDate || getTodayDateStringIST();
-    const cc = formatCcForRegister(
-      collectGeneralLetterCcLines({
-        copyToName: typeof fields.copyToName === 'string' ? fields.copyToName : '',
-        copyToAddress:
-          typeof fields.copyToAddress === 'string' ? fields.copyToAddress : '',
-        copyTo: typeof fields.copyTo === 'string' ? fields.copyTo : '',
-        ccRecipients:
-          typeof fields.ccRecipients === 'string' ? fields.ccRecipients : '',
-      }),
-    );
+    const details = deriveOutwardDetails(letter);
     const hasReferenceNumber = Boolean(parsed.number);
     const documentType = parsed.prefix || defaultReferencePrefix();
 
@@ -4768,11 +4806,11 @@ export function LetterGeneration({
       body: JSON.stringify({
         type: 'outward',
         documentType,
-        date: dateString,
-        fromTo: deriveOutwardRecipient(letter),
-        subject: deriveLetterSubject(letter),
+        date: details.date || getTodayDateStringIST(),
+        fromTo: details.fromTo,
+        subject: details.subject,
         refNo: hasReferenceNumber ? letter.referenceNo : undefined,
-        cc: cc || undefined,
+        cc: details.cc || undefined,
         // Keep the letter's own reference number. Without one, the register
         // assigns the next number for the document type.
         autoSequence: !hasReferenceNumber,
@@ -4816,6 +4854,7 @@ export function LetterGeneration({
       );
     }
     lastOutwardRegisteredRefNo.current = registeredRefNo;
+    lastOutwardRegisteredEntryId.current = entryId;
     return true;
   };
 
@@ -4918,6 +4957,33 @@ export function LetterGeneration({
       setDraftOutwardAddedRefNo(registeredRefNo);
       setDraftOutwardDialogOpen(false);
       toast.success(t('letterGeneration.savedLetters.addToOutwardSuccess'));
+      // Keep the number shown for this letter when the list below grows.
+      referenceNumberAutoRef.current = false;
+      try {
+        const res = await fetch('/api/letters', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            outwardRegisterEntryId: lastOutwardRegisteredEntryId.current,
+            letterType: letter.letterType,
+            letterLocale: letter.letterLocale,
+            letterMasterId: letter.letterMasterId,
+            title: letter.title,
+            fields: letter.fields,
+            renderedHtml: letter.renderedHtml,
+            paperSize: letter.paperSize,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json?.letter) {
+          throw new Error(json?.error || 'Failed to store DO letter');
+        }
+        setSavedLetters((prev) => [json.letter as SavedLetterRow, ...prev]);
+      } catch (error) {
+        // The register entry and its PDF are already in place.
+        console.error('Failed to store DO letter for editing', error);
+        toast.error(t('letterGeneration.savedLetters.storeForEditError'));
+      }
     } catch (error) {
       console.error('Add draft letter to outward failed', error);
       toast.error(
@@ -5237,6 +5303,115 @@ export function LetterGeneration({
     }
   };
 
+  /**
+   * Save changes to a letter that is already issued: update the letter, replace
+   * its stored PDF, and bring the outward register entry in line.
+   */
+  const handleSaveIssuedLetter = async () => {
+    const original = editingSavedLetter;
+    if (!original) return;
+    if (clientOnly ? !validateActiveLetterFields() : !validateMinimalLetterFields()) {
+      return;
+    }
+
+    setIsSavingIssuedEdit(true);
+    const toastId = toast({
+      type: 'loading',
+      description: t('letterGeneration.savedLetters.savingChanges'),
+      duration: Number.POSITIVE_INFINITY,
+    });
+    try {
+      const edited: SavedLetterRow = {
+        ...original,
+        letterMasterId: activeLetterMaster?.id ?? original.letterMasterId,
+        letterType: activeTab as LetterType,
+        letterLocale,
+        title: activeTitle,
+        fields: activeFields,
+        renderedHtml: activeBody,
+        paperSize: activePaperSize,
+      };
+      // Build the PDF first: if it cannot be made, nothing has changed yet.
+      const blob = await generateLetterPdfBlob(edited);
+
+      const res = await fetch(`/api/letters/${encodeURIComponent(original.id)}`, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          editSubmitted: true,
+          letterType: edited.letterType,
+          letterLocale: edited.letterLocale,
+          letterMasterId: edited.letterMasterId,
+          title: edited.title,
+          fields: edited.fields,
+          renderedHtml: edited.renderedHtml,
+          paperSize: edited.paperSize,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.letter) {
+        throw new Error(json?.error || 'Failed to save letter');
+      }
+      const saved = json.letter as SavedLetterRow;
+      setSavedLetters((prev) =>
+        prev.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)),
+      );
+      await uploadLetterPdfToStorage(saved, blob);
+
+      // Send only what this edit changed, so details typed directly in the
+      // register are kept.
+      const before = deriveOutwardDetails(editBaselineRef.current ?? original);
+      const after = deriveOutwardDetails(saved);
+      const formData = new FormData();
+      formData.append(
+        'file',
+        new File([blob], resolveLetterPdfFileName(saved), {
+          type: 'application/pdf',
+        }),
+      );
+      for (const key of ['date', 'fromTo', 'subject', 'cc'] as const) {
+        if (after[key] === before[key]) continue;
+        if (!after[key] && key !== 'cc') continue;
+        formData.append(key, after[key]);
+      }
+      const outwardRes = await fetch(
+        `/api/letters/${encodeURIComponent(saved.id)}/outward`,
+        { method: 'POST', body: formData },
+      );
+      const outwardJson = await outwardRes.json().catch(() => ({}));
+      if (!outwardRes.ok) {
+        throw new Error(outwardJson?.error || 'Failed to update outward register');
+      }
+
+      clearLetterForm();
+      setPreviewFullscreen(false);
+      setSelectedSavedLetterId(saved.id);
+      toast(
+        {
+          type: 'success',
+          description: outwardJson?.registered
+            ? t('letterGeneration.savedLetters.changesSavedOutward')
+            : t('letterGeneration.savedLetters.changesSaved'),
+          duration: 4000,
+        },
+        toastId,
+      );
+    } catch (error) {
+      // The form stays open, so saving again finishes any step that failed.
+      console.error('Failed to save changes to issued letter', error);
+      toast(
+        {
+          type: 'error',
+          description: t('letterGeneration.savedLetters.changesSaveError'),
+          duration: 6000,
+        },
+        toastId,
+      );
+    } finally {
+      setIsSavingIssuedEdit(false);
+    }
+  };
+
   const handleSaveDraft = async () => {
     const saved = await handleSaveLetter();
     if (!saved) return;
@@ -5458,22 +5633,135 @@ export function LetterGeneration({
     }
   };
 
-  const handleEditDraft = (
+  /** Match saved address text to its master, or split it into manual fields. */
+  const restoreAddressControls = (
+    saved: Record<string, unknown>,
+    editLocale: LetterLocale,
+  ) => {
+    const text = (...keys: string[]) => {
+      for (const key of keys) {
+        const value = saved[key];
+        if (typeof value === 'string' && value.trim()) return value;
+      }
+      return '';
+    };
+    const multiline = (row: AddressMasterRow) =>
+      formatAddressMasterMultiline(row, editLocale);
+    const recipient = (row: AddressMasterRow) =>
+      formatRationOfficeWithAddress(row, editLocale, true);
+    const inline = (row: AddressMasterRow) =>
+      formatRationOfficeWithAddress(row, editLocale);
+    const controls: Record<
+      ManualAddressKey,
+      {
+        value: string;
+        type: AddressMasterRow['addressType'] | null;
+        format: (row: AddressMasterRow) => string;
+        name?: string;
+      }
+    > = {
+      school: {
+        value: text('schoolAddress', 'collegeAddress', 'hospitalAddress'),
+        type: addressTypeForField('school'),
+        format: multiline,
+        name: text('schoolName', 'collegeName', 'hospitalName'),
+      },
+      // Typed directly; never picked from the address master.
+      applicant: { value: text('address'), type: null, format: multiline },
+      rationOffice: {
+        value: text('rationOfficeAddress'),
+        type: addressTypeForField('rationOffice'),
+        format: recipient,
+      },
+      office: {
+        value: text('officeAddress'),
+        type: addressTypeForField('office'),
+        format: multiline,
+        name: text('officeName'),
+      },
+      to: {
+        value: text('to'),
+        type: addressTypeForField('to'),
+        format: recipient,
+      },
+      fromRationOffice: {
+        value: text('fromRationOffice'),
+        type: addressTypeForField('fromRationOffice'),
+        format: inline,
+      },
+      toRationOffice: {
+        value: text('toRationOffice'),
+        type: addressTypeForField('toRationOffice'),
+        format: inline,
+      },
+    };
+
+    const selections = {} as AddressSelectionState;
+    const parts = {} as ManualAddressParts;
+    const names = { rationOffice: '', fromRationOffice: '', toRationOffice: '' };
+    for (const key of Object.keys(controls) as ManualAddressKey[]) {
+      const control = controls[key];
+      const value = control.value.trim();
+      const master =
+        value && control.type
+          ? addresses.find(
+              (row) =>
+                row.isActive &&
+                row.addressType === control.type &&
+                control.format(row).trim() === value &&
+                (!control.name ||
+                  getAddressMasterName(row, editLocale).trim() ===
+                    control.name.trim()),
+            )
+          : undefined;
+      const restored = restoreLetterAddress(value, editLocale);
+      selections[key] = master?.id ?? null;
+      parts[key] = master ? addressRowToParts(master) : restored.parts;
+      if (key in names) {
+        names[key as keyof typeof names] = master
+          ? getAddressMasterName(master, editLocale)
+          : restored.name;
+      }
+    }
+    addressSelectionsRef.current = selections;
+    setAddressSelections(selections);
+    setManualAddressParts(parts);
+    rationOfficeNamesRef.current = names;
+    setRationOfficeNames(names);
+    setBirthOfficeId(selections.office);
+    setBirthOfficeParts(parts.office);
+    setAddressPincodeErrors({});
+    setBirthOfficePincodeError(undefined);
+  };
+
+  const handleEditLetter = (
     letter: SavedLetterRow,
     options?: { silent?: boolean },
   ) => {
-    if (letterIsSubmitted(letter.status)) return;
     const saved =
       letter.fields && typeof letter.fields === 'object'
         ? (letter.fields as Record<string, unknown>)
         : {};
-    const editLocale = letterLocaleForType(letter.letterType, letter.letterLocale);
+    const editLocale: LetterLocale =
+      letterIsSubmitted(letter.status) && letter.letterLocale === 'en'
+        ? 'en'
+        : letterLocaleForType(letter.letterType, letter.letterLocale);
     if (editLocale !== letterLocale) {
       skipNextLocaleSyncRef.current = true;
       setLetterLocale(editLocale);
     }
     draftEpochRef.current += 1;
     referenceNumberAutoRef.current = false;
+    editBaselineRef.current = letter;
+    editingPaperSizeRef.current = resolveSavedLetterPaperSize(letter);
+    // Late defaults and name transliterations must not land on a saved letter.
+    defaultWardToAppliedRef.current = true;
+    defaultOfficeAppliedRef.current = true;
+    defaultRationOfficeAppliedRef.current = true;
+    for (const key of Object.keys(nameTranslateReqIdRef.current)) {
+      bumpNameTranslateReqId(key);
+    }
+    restoreAddressControls(saved, editLocale);
     editingLetterIdRef.current = letter.id;
     setEditingLetterId(letter.id);
     setActiveTab(letter.letterType);
@@ -5594,18 +5882,50 @@ export function LetterGeneration({
 
   const draftAutoOpenedRef = useRef(false);
   useEffect(() => {
-    if (!initialLetterId || !savedLettersFetched || draftAutoOpenedRef.current) return;
-    const letter = savedLetters.find((row) => row.id === initialLetterId);
-    if (!letter) return;
-    draftAutoOpenedRef.current = true;
-    if (!letterIsSubmitted(letter.status)) {
-      handleEditDraft(letter, { silent: true });
-    } else {
-      setSelectedSavedLetterId(initialLetterId);
+    if (
+      !initialLetterId ||
+      !savedLettersFetched ||
+      !referenceDataReady ||
+      draftAutoOpenedRef.current
+    ) {
+      return;
     }
+    draftAutoOpenedRef.current = true;
+    const open = (letter: SavedLetterRow) => {
+      if (!letterIsSubmitted(letter.status) || initialEditLetter) {
+        handleEditLetter(letter, { silent: true });
+      } else {
+        setSelectedSavedLetterId(letter.id);
+      }
+    };
+    const listed = savedLetters.find((row) => row.id === initialLetterId);
+    if (listed) {
+      open(listed);
+      return;
+    }
+    // Older than the letters in the list.
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/letters/${encodeURIComponent(initialLetterId)}`,
+        );
+        const json = await res.json();
+        if (!res.ok || !json?.letter) {
+          throw new Error(json?.error || 'Failed to fetch letter');
+        }
+        const letter = json.letter as SavedLetterRow;
+        setSavedLetters((prev) =>
+          prev.some((row) => row.id === letter.id) ? prev : [...prev, letter],
+        );
+        open(letter);
+      } catch (error) {
+        console.error('Failed to open linked letter', error);
+        toast.error(t('letterGeneration.savedLetters.fetchError'));
+      }
+    })();
     // Open a linked letter once, after the first list load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedLettersFetched, savedLetters, initialLetterId]);
+  }, [savedLettersFetched, referenceDataReady, savedLetters, initialLetterId]);
 
   const handleRegenerateSavedLetter = async (letter: SavedLetterRow) => {
     setRegeneratingLetterId(letter.id);
@@ -5755,6 +6075,11 @@ export function LetterGeneration({
     });
     setFieldErrors({});
     draftEpochRef.current += 1;
+    if (editingLetterIdRef.current) {
+      editBaselineRef.current = null;
+      editingPaperSizeRef.current = null;
+      setPaperSizeDraft(templatePaperSize);
+    }
     editingLetterIdRef.current = null;
     setEditingLetterId(null);
     setSelectedSavedLetterId(null);
@@ -5762,6 +6087,7 @@ export function LetterGeneration({
       const url = new URL(window.location.href);
       if (url.searchParams.has('letterId')) {
         url.searchParams.delete('letterId');
+        url.searchParams.delete('edit');
         window.history.replaceState(window.history.state, '', url.toString());
       }
     }
@@ -6021,6 +6347,15 @@ export function LetterGeneration({
     !editingSavedLetter ||
     letterWorkflowStatus(editingSavedLetter.status) === 'draft';
   const showComposerSubmit = !letterIsSubmitted(editingSavedLetter?.status);
+  /** DO letters are listed only once registered, whatever refs this user can see. */
+  const isInOutward = (letter: SavedLetterRow) =>
+    clientOnly || outwardAddedReferenceNos.has(letter.referenceNo);
+  /** The open letter is already issued, so saving must update the register too. */
+  const editingIssuedLetter =
+    editingSavedLetter &&
+    (letterIsSubmitted(editingSavedLetter.status) || isInOutward(editingSavedLetter))
+      ? editingSavedLetter
+      : null;
 
   const renderSavedLetterActions = (
     letter: SavedLetterRow,
@@ -6039,25 +6374,23 @@ export function LetterGeneration({
           layout === 'stack' ? 'justify-start' : 'justify-end',
         )}
       >
-        {!letterIsSubmitted(letter.status) ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                variant="outline"
-                className={iconButtonClass}
-                onClick={() => handleEditDraft(letter)}
-                aria-label={t('letterGeneration.savedLetters.actions.edit')}
-              >
-                <Pencil className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {t('letterGeneration.savedLetters.actions.edit')}
-            </TooltipContent>
-          </Tooltip>
-        ) : null}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              className={iconButtonClass}
+              onClick={() => handleEditLetter(letter)}
+              aria-label={t('letterGeneration.savedLetters.actions.edit')}
+            >
+              <Pencil className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {t('letterGeneration.savedLetters.actions.edit')}
+          </TooltipContent>
+        </Tooltip>
         {letterWorkflowStatus(letter.status) === 'draft' ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -6179,7 +6512,7 @@ export function LetterGeneration({
             {t('letterGeneration.savedLetters.actions.preview')}
           </TooltipContent>
         </Tooltip>
-        {outwardAddedReferenceNos.has(letter.referenceNo) ? (
+        {isInOutward(letter) ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -6230,24 +6563,27 @@ export function LetterGeneration({
             </TooltipContent>
           </Tooltip>
         )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              asChild
-              size="icon"
-              variant="outline"
-              className={iconButtonClass}
-            >
-              <Link
-                href={`/modules/gov-follow-up?new=1&letterId=${letter.id}`}
-                aria-label={t('govFollowUp.startFollowUp')}
+        {/* A DO letter is followed up from its outward register entry. */}
+        {clientOnly ? null : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                asChild
+                size="icon"
+                variant="outline"
+                className={iconButtonClass}
               >
-                <PhoneCall className="size-4" />
-              </Link>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{t('govFollowUp.startFollowUp')}</TooltipContent>
-        </Tooltip>
+                <Link
+                  href={`/modules/gov-follow-up?new=1&letterId=${letter.id}`}
+                  aria-label={t('govFollowUp.startFollowUp')}
+                >
+                  <PhoneCall className="size-4" />
+                </Link>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t('govFollowUp.startFollowUp')}</TooltipContent>
+          </Tooltip>
+        )}
         {!letterIsSubmitted(letter.status) ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -6292,8 +6628,10 @@ export function LetterGeneration({
     setFields: React.Dispatch<React.SetStateAction<T>>,
   ) => {
     // Beneficiary flow: document type is selectable only for general letters.
+    // A saved letter keeps the reference it was given.
+    const lockReference = lockFixedFields || Boolean(editingLetterId);
     const canSelectDocumentType =
-      !lockFixedFields || formTab === 'general';
+      !editingLetterId && (!lockFixedFields || formTab === 'general');
     const sr = (n: number) => (clientOnly ? n : undefined);
 
     return (
@@ -6351,7 +6689,7 @@ export function LetterGeneration({
           <ClearableInput
             value={fields.referenceNo}
             onChange={(e) => {
-              if (lockFixedFields) return;
+              if (lockReference) return;
               const nextNumber = formatReferenceNumberForLocale(
                 e.target.value,
                 letterLocale,
@@ -6363,7 +6701,7 @@ export function LetterGeneration({
               }
             }}
             onClear={() => {
-              if (lockFixedFields) return;
+              if (lockReference) return;
               referenceNumberAutoRef.current = false;
               syncReferenceFields(fields.referencePrefix, '');
               if (fieldErrors.referenceNo) {
@@ -6372,8 +6710,8 @@ export function LetterGeneration({
             }}
             placeholder={lt('letterGeneration.placeholders.referenceNo')}
             required
-            readOnly={lockFixedFields}
-            disabled={lockFixedFields}
+            readOnly={lockReference}
+            disabled={lockReference}
             inputMode="numeric"
             lang={letterLocale === 'mr' ? 'mr' : 'en'}
             aria-invalid={!!fieldErrors.referenceNo}
@@ -6798,6 +7136,35 @@ export function LetterGeneration({
                 </Card>
               ) : (
                 <>
+              {editingIssuedLetter ? (
+                <div
+                  className="mb-6 flex flex-col gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                  role="status"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="break-words font-medium">
+                      {t('letterGeneration.savedLetters.editingIssuedTitle', {
+                        referenceNo: formatReferenceForDisplay(
+                          editingIssuedLetter.referenceNo,
+                          locale,
+                        ),
+                      })}
+                    </p>
+                    <p className="break-words text-muted-foreground">
+                      {t('letterGeneration.savedLetters.editingIssuedDescription')}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 w-full shrink-0 sm:w-auto"
+                    onClick={() => clearLetterForm()}
+                    disabled={isSavingIssuedEdit}
+                  >
+                    {t('letterGeneration.savedLetters.cancelEdit')}
+                  </Button>
+                </div>
+              ) : null}
               {(() => {
                 const hs = (n: number) => (clientOnly ? n : undefined);
                 const letterTypeField = (
@@ -6854,14 +7221,20 @@ export function LetterGeneration({
                     </FieldGroup>
                   ) : null;
                 const templateField =
-                  mastersForActive.length > (clientOnly ? 0 : 1) ? (
+                  mastersForActive.length > (clientOnly || editingLetterId ? 0 : 1) ? (
                     <FieldGroup
                       label={t('letterGeneration.templates.selectTemplate')}
-                      serialNo={hs(3)}
+                      serialNo={hs(6)}
                     >
                       <Combobox
                         value={activeLetterMaster?.id ?? undefined}
-                        onValueChange={setSelectedLetterMasterId}
+                        onValueChange={(value) => {
+                          if (value !== activeLetterMaster?.id) {
+                            // A new template brings its own paper size.
+                            editingPaperSizeRef.current = null;
+                          }
+                          setSelectedLetterMasterId(value);
+                        }}
                         disabled={letterMastersLoading}
                         options={letterMasterComboboxOptions}
                         placeholder={t(
@@ -6871,16 +7244,19 @@ export function LetterGeneration({
                     </FieldGroup>
                   ) : null;
                 const paperField =
-                  formTab === 'general' || isRationLetterPaperType(formTab) ? (
+                  editingLetterId ||
+                  formTab === 'general' ||
+                  isRationLetterPaperType(formTab) ? (
                     <FieldGroup
                       label={lt('letterGeneration.fields.paperSize')}
                       serialNo={hs(clientOnly ? 5 : 7)}
                     >
                       <Select
                         value={paperSizeDraft}
-                        onValueChange={(value: LetterPaperSize) =>
-                          setPaperSizeDraft(value)
-                        }
+                        onValueChange={(value: LetterPaperSize) => {
+                          if (editingLetterId) editingPaperSizeRef.current = value;
+                          setPaperSizeDraft(value);
+                        }}
                       >
                         <SelectTrigger className="h-10">
                           <SelectValue />
@@ -6903,8 +7279,11 @@ export function LetterGeneration({
                         {languageField}
                       </div>
                       {renderHoistedCommonFieldsForClientOnly()}
-                      {paperField ? (
-                        <div className="max-w-sm">{paperField}</div>
+                      {paperField || (editingLetterId && templateField) ? (
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                          {paperField}
+                          {editingLetterId ? templateField : null}
+                        </div>
                       ) : null}
                     </div>
                   );
@@ -10015,7 +10394,7 @@ export function LetterGeneration({
                           {t('letterGeneration.clearAll')}
                         </TooltipContent>
                       </Tooltip>
-                      {clientOnly ? (
+                      {clientOnly && !editingSavedLetter ? (
                         draftOutwardAddedRefNo &&
                         draftOutwardAddedRefNo === activeFullReferenceNo &&
                         parseReference(activeFullReferenceNo).number ? (
@@ -10067,7 +10446,7 @@ export function LetterGeneration({
                           </Button>
                         )
                       ) : null}
-                      {!clientOnly ? (
+                      {!clientOnly && !editingIssuedLetter ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex">
@@ -10101,7 +10480,7 @@ export function LetterGeneration({
                         </TooltipContent>
                       </Tooltip>
                       ) : null}
-                      {editingSavedLetter && !clientOnly ? (
+                      {editingSavedLetter && !editingIssuedLetter ? (
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="inline-flex">
@@ -10136,7 +10515,7 @@ export function LetterGeneration({
                           </TooltipContent>
                         </Tooltip>
                       ) : null}
-                      {showComposerVerification && !clientOnly ? (
+                      {showComposerVerification && !clientOnly && !editingIssuedLetter ? (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <span className="inline-flex">
@@ -10170,7 +10549,22 @@ export function LetterGeneration({
                         </TooltipContent>
                       </Tooltip>
                       ) : null}
-                      {showComposerSubmit && !clientOnly ? (
+                      {editingIssuedLetter ? (
+                        <Button
+                          type="button"
+                          className="h-10 w-full sm:w-auto"
+                          onClick={() => void handleSaveIssuedLetter()}
+                          disabled={isSavingIssuedEdit}
+                        >
+                          {isSavingIssuedEdit ? (
+                            <Loader2 className="mr-2 size-4 animate-spin" />
+                          ) : (
+                            <Save className="mr-2 size-4" />
+                          )}
+                          {t('letterGeneration.savedLetters.saveChanges')}
+                        </Button>
+                      ) : null}
+                      {showComposerSubmit && !clientOnly && !editingIssuedLetter ? (
                       <Button
                         type="button"
                         className="h-10 w-full sm:w-auto"
@@ -10186,12 +10580,6 @@ export function LetterGeneration({
                         )}
                         {t('letterGeneration.savedLetters.actions.submit')}
                       </Button>
-                      ) : editingSavedLetter ? (
-                        <Badge variant="outline" className="h-10 px-3 font-normal">
-                          {t(
-                            `letterGeneration.savedLetters.status.${letterWorkflowStatus(editingSavedLetter.status)}`,
-                          )}
-                        </Badge>
                       ) : null}
                     </div>
                   </div>
@@ -10211,16 +10599,19 @@ export function LetterGeneration({
         )}
       </Card>
 
-      {!clientOnly ? (
       <Card>
         <CardHeader className="p-4 sm:p-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
             <div className="space-y-1">
               <CardTitle className="text-lg">
-                {t('letterGeneration.savedLetters.title')}
+                {clientOnly
+                  ? t('letterGeneration.clientOnly.issuedTitle')
+                  : t('letterGeneration.savedLetters.title')}
               </CardTitle>
               <CardDescription>
-                {t('letterGeneration.savedLetters.description')}
+                {clientOnly
+                  ? t('letterGeneration.clientOnly.issuedDescription')
+                  : t('letterGeneration.savedLetters.description')}
               </CardDescription>
             </div>
             <div className="text-sm text-muted-foreground sm:shrink-0 sm:text-right">
@@ -10241,7 +10632,9 @@ export function LetterGeneration({
         <CardContent className="p-4 sm:p-6">
           {savedLetters.length === 0 ? (
             <div className="py-6 text-sm text-muted-foreground">
-              {t('letterGeneration.savedLetters.empty')}
+              {clientOnly
+                ? t('letterGeneration.clientOnly.issuedEmpty')
+                : t('letterGeneration.savedLetters.empty')}
             </div>
           ) : (
             <div className="space-y-4">
@@ -10475,9 +10868,7 @@ export function LetterGeneration({
                                       )}
                                 </TooltipContent>
                               </Tooltip>
-                              {outwardAddedReferenceNos.has(
-                                selectedSavedLetter.referenceNo,
-                              ) ? (
+                              {isInOutward(selectedSavedLetter) ? (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <Button
@@ -10542,51 +10933,53 @@ export function LetterGeneration({
                                   </TooltipContent>
                                 </Tooltip>
                               )}
+                              {clientOnly ? null : (
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <Button
+                                      asChild
+                                      size="icon"
+                                      variant="outline"
+                                      className="h-10 w-10 shrink-0"
+                                    >
+                                      <Link
+                                        href={`/modules/gov-follow-up?new=1&letterId=${selectedSavedLetter.id}`}
+                                        aria-label={t('govFollowUp.startFollowUp')}
+                                      >
+                                        <PhoneCall className="size-4" />
+                                      </Link>
+                                    </Button>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    {t('govFollowUp.startFollowUp')}
+                                  </TooltipContent>
+                                </Tooltip>
+                              )}
                               <Tooltip>
                                 <TooltipTrigger asChild>
                                   <Button
-                                    asChild
+                                    type="button"
                                     size="icon"
                                     variant="outline"
                                     className="h-10 w-10 shrink-0"
+                                    aria-label={t(
+                                      'letterGeneration.savedLetters.actions.edit',
+                                    )}
+                                    onClick={() =>
+                                      handleEditLetter(selectedSavedLetter)
+                                    }
                                   >
-                                    <Link
-                                      href={`/modules/gov-follow-up?new=1&letterId=${selectedSavedLetter.id}`}
-                                      aria-label={t('govFollowUp.startFollowUp')}
-                                    >
-                                      <PhoneCall className="size-4" />
-                                    </Link>
+                                    <Pencil className="size-4" />
                                   </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>
-                                  {t('govFollowUp.startFollowUp')}
+                                  {t(
+                                    'letterGeneration.savedLetters.actions.edit',
+                                  )}
                                 </TooltipContent>
                               </Tooltip>
                               {!letterIsSubmitted(selectedSavedLetter.status) ? (
                                 <>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <Button
-                                        type="button"
-                                        size="icon"
-                                        variant="outline"
-                                        className="h-10 w-10 shrink-0"
-                                        aria-label={t(
-                                          'letterGeneration.savedLetters.actions.edit',
-                                        )}
-                                        onClick={() =>
-                                          handleEditDraft(selectedSavedLetter)
-                                        }
-                                      >
-                                        <Pencil className="size-4" />
-                                      </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      {t(
-                                        'letterGeneration.savedLetters.actions.edit',
-                                      )}
-                                    </TooltipContent>
-                                  </Tooltip>
                                   {letterWorkflowStatus(selectedSavedLetter.status) ===
                                   'draft' ? (
                                   <Tooltip>
@@ -10804,7 +11197,6 @@ export function LetterGeneration({
           )}
         </CardContent>
       </Card>
-      ) : null}
 
       {clientOnly ? (
         <p className="text-sm text-muted-foreground">

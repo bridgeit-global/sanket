@@ -7,7 +7,11 @@ import { isUserAdmin } from '@/lib/db/cadre-queries';
 import { hasModuleAccess } from '@/lib/db/queries';
 import { MODULE_KEYS } from '@/lib/module-constants';
 
-export default async function DraftLettersPage() {
+export default async function DraftLettersPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
   const session = await auth();
 
   if (!session?.user) {
@@ -22,6 +26,7 @@ export default async function DraftLettersPage() {
     redirect('/unauthorized');
   }
 
+  const { letterId, edit } = await searchParams;
   const isAdmin = await isUserAdmin(session.user.id);
 
   return (
@@ -32,6 +37,8 @@ export default async function DraftLettersPage() {
             isAdmin={isAdmin}
             standalone
             clientOnly
+            initialLetterId={letterId}
+            initialEditLetter={edit === '1'}
           />
         </Suspense>
       </div>

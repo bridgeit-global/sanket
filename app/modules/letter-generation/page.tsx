@@ -35,18 +35,20 @@ export default async function LetterGenerationPage({
   let beneficiaryServiceId = params.beneficiaryServiceId;
   let govFollowUpMatterId = params.govFollowUpMatterId;
   const letterId = params.letterId;
+  const editLetter = params.edit === '1';
+  const editQuery = editLetter ? '&edit=1' : '';
 
   if (!beneficiaryServiceId && !govFollowUpMatterId && letterId) {
     const letter = await getLetterById(letterId);
     if (letter?.beneficiaryServiceId) {
       redirect(
-        `/modules/letter-generation?beneficiaryServiceId=${encodeURIComponent(letter.beneficiaryServiceId)}&letterId=${encodeURIComponent(letterId)}`,
+        `/modules/letter-generation?beneficiaryServiceId=${encodeURIComponent(letter.beneficiaryServiceId)}&letterId=${encodeURIComponent(letterId)}${editQuery}`,
       );
     }
     const matter = await findMatterByLetterId(letterId);
     if (matter) {
       redirect(
-        `/modules/letter-generation?govFollowUpMatterId=${encodeURIComponent(matter.id)}&letterId=${encodeURIComponent(letterId)}`,
+        `/modules/letter-generation?govFollowUpMatterId=${encodeURIComponent(matter.id)}&letterId=${encodeURIComponent(letterId)}${editQuery}`,
       );
     }
     redirect('/modules/operator');
@@ -83,6 +85,7 @@ export default async function LetterGenerationPage({
             isAdmin={isAdmin}
             govFollowUpMatterId={matter.id}
             initialLetterId={letterId}
+            initialEditLetter={editLetter}
             govFollowUpPrefill={{
               followUpNo: matter.followUpNo,
               subject: matter.subject,
@@ -162,6 +165,7 @@ export default async function LetterGenerationPage({
           beneficiaryServiceId={beneficiaryServiceId}
           govFollowUpMatterId={govFollowUpMatterId}
           initialLetterId={letterId}
+          initialEditLetter={editLetter}
           prefillName={prefillName}
           prefill={{
             name: prefillName,
