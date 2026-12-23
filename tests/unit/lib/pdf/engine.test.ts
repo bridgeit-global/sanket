@@ -21,6 +21,7 @@ import {
   extractTextLayer,
   repairTextLayer,
 } from '@/lib/pdf/engine/text-layer';
+import { buildPdfDocumentHtml } from '@/lib/pdf/engine/html';
 import { normalizePdfText, validatePdfExport } from '@/lib/pdf/engine/validate';
 
 const CMAP = `begincmap
@@ -100,10 +101,10 @@ const advanceOf = (character: string) =>
   (glyphOf(character).advanceWidth * SIZE) / UNITS;
 
 /** One-page PDF that draws `content` with the real Devanagari font as /F1. */
-async function pdfWithRealFont(content: string) {
+async function pdfWithRealFont(content: string, fontBytes = FONT_BYTES) {
   const document = await PDFDocument.create();
   document.registerFontkit(fontkit);
-  const font = await document.embedFont(FONT_BYTES, { subset: false });
+  const font = await document.embedFont(fontBytes, { subset: false });
   const page = document.addPage([300, 100]);
   page.node.set(
     PDFName.of('Resources'),
@@ -298,5 +299,40 @@ describe('validatePdfExport', () => {
     expect(messages).toContain('wrongly sequenced');
     expect(messages).toContain('NULL');
     expect(messages).toContain('U+1F4C5');
+  });
+});
+
+describe('letter font', () => {
+  const letterFont = (fileName: string) =>
+    readFileSync(path.join(process.cwd(), 'public/fonts', fileName));
+
+  // The regular file carries hdmx / LTSH tables, which used to disable the repair.
+  it.each(['SakalMarathi-Regular.ttf', 'EOfficeMarathi-Bold.ttf'])(
+    'repairs reordered clusters set in %s',
+    async (fileName) => {
+      const bytes = letterFont(fileName);
+      const font = openFont(bytes);
+      const code = (character: string) =>
+        font.glyphForCodePoint(character.codePointAt(0) as number);
+      const show = (character: string) =>
+        `<${code(character).id.toString(16).padStart(4, '0')}> Tj`;
+      const advance = (code('ि').advanceWidth * SIZE) / font.unitsPerEm;
+      const document = await pdfWithRealFont(
+        `BT /F1 ${SIZE} Tf 1 0 0 -1 10 50 Tm ${span('कि', `${show('ि')} ${advance} 0 Td ${show('क')}`)} ET`,
+        bytes,
+      );
+      expect(repairTextLayer(document)).toBe(1);
+      const saved = await PDFDocument.load(await document.save(), {
+        updateMetadata: false,
+      });
+      expect(extractTextLayer(saved, { ignoreActualText: true }).text).toBe('कि');
+    },
+  );
+
+  it('is used for letters only', async () => {
+    const rule = 'body * { font-family: "Sakal Marathi"';
+    const request = { documentType: 'letter', html: '<p>पत्र</p>' };
+    expect(await buildPdfDocumentHtml({ ...request, typeface: 'letter' })).toContain(rule);
+    expect(await buildPdfDocumentHtml(request)).not.toContain(rule);
   });
 });

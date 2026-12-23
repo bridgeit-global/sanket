@@ -1,0 +1,9 @@
+SakalMarathi-Regular.ttf
+Copyright (c) 2010-13, Centre for Development of Advanced Computing (C-DAC)
+URL: www.cdac.in/gist, email: sakalmarathi@cdac.in
+with Reserved Font Name "Sakal Marathi".
+Distributed under the SIL Open Font License (https://openfontlicense.org).
+
+EOfficeMarathi-Bold.ttf
+A bold weight derived from the font above by scripts/build-letter-bold-font.py,
+renamed because "Sakal Marathi" is a Reserved Font Name. Same licence.

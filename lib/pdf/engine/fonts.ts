@@ -7,9 +7,43 @@ export type PdfFontFace = {
   family: string;
   weight: number;
   fileName: string;
+  /** Extra `@font-face` descriptors. */
+  metrics?: string;
 };
 
+/**
+ * Sakal Marathi is drawn about 10% larger than Noto and sits higher in its
+ * line, which cuts vowel signs off at the top of a page when lines are tight.
+ * These give it Noto's size and vertical position. Keep app/globals.css in step.
+ */
+const LETTER_FONT_METRICS =
+  'size-adjust:90%;ascent-override:118.8%;descent-override:32.6%;line-gap-override:0%;';
+
 export const PDF_FONT_FACES: PdfFontFace[] = [
+  {
+    family: 'Sakal Marathi',
+    weight: 400,
+    fileName: 'SakalMarathi-Regular.ttf',
+    metrics: LETTER_FONT_METRICS,
+  },
+  {
+    family: 'Sakal Marathi',
+    weight: 500,
+    fileName: 'SakalMarathi-Regular.ttf',
+    metrics: LETTER_FONT_METRICS,
+  },
+  {
+    family: 'Sakal Marathi',
+    weight: 600,
+    fileName: 'EOfficeMarathi-Bold.ttf',
+    metrics: LETTER_FONT_METRICS,
+  },
+  {
+    family: 'Sakal Marathi',
+    weight: 700,
+    fileName: 'EOfficeMarathi-Bold.ttf',
+    metrics: LETTER_FONT_METRICS,
+  },
   { family: 'Noto Sans', weight: 400, fileName: 'NotoSans-Regular.ttf' },
   { family: 'Noto Sans', weight: 500, fileName: 'NotoSans-Medium.ttf' },
   { family: 'Noto Sans', weight: 600, fileName: 'NotoSans-Medium.ttf' },
@@ -103,7 +137,7 @@ export async function buildEmbeddedFontCss(): Promise<string> {
     if (!data) {
       throw new Error(`PDF font ${face.fileName} was not loaded`);
     }
-    return `@font-face{font-family:"${face.family}";src:url("data:font/ttf;base64,${data}") format("truetype");font-weight:${face.weight};font-style:normal;font-display:block;}`;
+    return `@font-face{font-family:"${face.family}";src:url("data:font/ttf;base64,${data}") format("truetype");font-weight:${face.weight};font-style:normal;font-display:block;${face.metrics ?? ''}}`;
   });
 
   cachedFontCss = `${rules.join('\n')}

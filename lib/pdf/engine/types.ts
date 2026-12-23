@@ -1,5 +1,7 @@
 export type PdfPaperFormat = 'a4' | 'a5' | 'b5';
 
+export type PdfTypeface = 'default' | 'letter';
+
 export type PdfOrientation = 'portrait' | 'landscape';
 
 export type PdfExpectedField = {
@@ -56,6 +58,8 @@ export type PdfExportRequest = {
   footer?: PdfFooterOptions;
   pageBackground?: PdfPageBackground;
   captureWidthPx?: number;
+  /** `letter` uses the letter font (default: the common Noto stack). */
+  typeface?: PdfTypeface;
   documentInfo?: PdfDocumentInfo;
   expectedFields?: PdfExpectedField[];
   /**
@@ -87,6 +91,9 @@ export class PdfValidationError extends Error {
 
 export const PDF_FONT_STACK =
   '"Noto Sans", "Noto Sans Devanagari", "Noto Naskh Arabic", "Noto Nastaliq Urdu", "Noto Sans Symbols 2", sans-serif';
+
+/** Letters are set in Sakal Marathi; other scripts and symbols fall back to Noto. */
+export const LETTER_FONT_STACK = `"Sakal Marathi", ${PDF_FONT_STACK}`;
 
 export const PAPER_DIMENSIONS_MM: Record<
   PdfPaperFormat,

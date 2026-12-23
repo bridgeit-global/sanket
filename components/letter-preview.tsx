@@ -1,5 +1,6 @@
 'use client';
 
+import { LETTER_FONT_STACK } from '@/lib/pdf/engine/types';
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
@@ -152,11 +153,6 @@ function withLetterAddressWidthStyle(html: string): string {
   return `<style data-letter-address-width="true">${LETTER_ADDRESS_WIDTH_STYLE}</style>${html}`;
 }
 
-const LETTER_FONT_STACK: Record<LetterLocale, string> = {
-  en: `system-ui, -apple-system, sans-serif`,
-  mr: `"Noto Sans Devanagari", "Nirmala UI", system-ui, -apple-system, sans-serif`,
-};
-
 /**
  * Shared typography for preview / print / PDF so all three stay WYSIWYG.
  * Font size scales with paper size: A4 (big) → B5 (medium) → A5 (small).
@@ -284,7 +280,7 @@ export function createLetterExportElement(
     letterLocale,
   );
   const paperSize = options?.paperSize ?? 'a4';
-  const fontFamily = LETTER_FONT_STACK[letterLocale];
+  const fontFamily = LETTER_FONT_STACK;
   const fallbackFontSizePx = getLetterPrintFontSizePx(paperSize);
 
   host.innerHTML = withLetterAddressWidthStyle(withLetterClosingAlignStyle(contentHtml));
@@ -570,7 +566,7 @@ export function LetterPreview({
   const pageShellStyle = {
     width: `${paperWidthPx}px`,
     height: `${paperHeightPx}px`,
-    fontFamily: LETTER_FONT_STACK[letterLocale],
+    fontFamily: LETTER_FONT_STACK,
     transform: `scale(${displayScale})`,
     transformOrigin: 'top left',
   } as const;

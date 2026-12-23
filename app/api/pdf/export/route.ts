@@ -49,6 +49,7 @@ const requestSchema = z.object({
     })
     .optional(),
   captureWidthPx: z.number().min(200).max(2400).optional(),
+  typeface: z.enum(['default', 'letter']).optional(),
   documentInfo: z
     .object({
       title: z.string().max(500).optional(),

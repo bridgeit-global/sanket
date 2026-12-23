@@ -6,6 +6,7 @@ import type {
   PdfDocumentInfo,
   PdfExpectedField,
   PdfExportRequest,
+  PdfTypeface,
   PdfValidationIssue,
 } from '@/lib/pdf/engine/types';
 
@@ -31,6 +32,8 @@ export type ExportElementToPdfOptions = {
    * whatever device requested it. Defaults to the element's current width.
    */
   captureWidthPx?: number;
+  /** `letter` uses the letter font (default: the common Noto stack). */
+  typeface?: PdfTypeface;
   /** Running header repeated on every page (native text). */
   header?: {
     lines: string[];
@@ -335,6 +338,7 @@ export async function exportElementToPdf(
     header,
     footer,
     pageBackground,
+    typeface,
     destination = 'download',
     documentInfo,
     expectedFields,
@@ -357,6 +361,7 @@ export async function exportElementToPdf(
     footer,
     pageBackground,
     captureWidthPx: captureWidthPx || undefined,
+    typeface,
     documentInfo,
     expectedFields,
   });

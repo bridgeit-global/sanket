@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   // real pnpm path, which is where Node resolves them from.
   outputFileTracingIncludes: {
     '/api/pdf/export': [
-      './public/fonts/Noto*.ttf',
+      './public/fonts/*.ttf',
       './node_modules/.pnpm/@sparticuz+chromium@*/node_modules/@sparticuz/chromium/bin/**',
       './node_modules/.pnpm/playwright-core@*/node_modules/playwright-core/lib/*.js',
     ],

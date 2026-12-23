@@ -4710,6 +4710,7 @@ export function LetterGeneration({
         orientation: 'portrait',
         marginMm: LETTER_PAPER_MARGIN_MM[paperSize],
         captureWidthPx: getLetterPaperContentWidthPx(paperSize),
+        typeface: 'letter',
         destination: 'blob',
         documentInfo: buildLetterPdfDocumentInfo(letter, pdfFileName),
         pageBackground: {

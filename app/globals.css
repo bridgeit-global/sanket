@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Letter preview font. The PDF engine embeds the same files (lib/pdf/engine/fonts.ts). */
+@font-face {
+    font-family: "Sakal Marathi";
+    src: url("/fonts/SakalMarathi-Regular.ttf") format("truetype");
+    font-weight: 400 500;
+    size-adjust: 90%;
+    ascent-override: 118.8%;
+    descent-override: 32.6%;
+    line-gap-override: 0%;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Sakal Marathi";
+    src: url("/fonts/EOfficeMarathi-Bold.ttf") format("truetype");
+    font-weight: 600 700;
+    size-adjust: 90%;
+    ascent-override: 118.8%;
+    descent-override: 32.6%;
+    line-gap-override: 0%;
+    font-display: swap;
+}
+
 :root {
     --foreground-rgb: 0, 0, 0;
     --background-start-rgb: 214, 219, 220;

@@ -144,7 +144,9 @@ type GlyphOutline = {
   depth: number;
 };
 
-const TABLES_TIED_TO_GLYPH_COUNT = ['CFF ', 'CFF2', 'gvar', 'vmtx', 'hdmx', 'LTSH'];
+const TABLES_TIED_TO_GLYPH_COUNT = ['CFF ', 'CFF2', 'gvar', 'vmtx'];
+/** Optional low-resolution screen metrics per glyph; dropped, since PDF readers ignore them. */
+const DEVICE_METRIC_TABLES = ['hdmx', 'LTSH', 'VDMX'];
 
 /**
  * An embedded TrueType program that composite glyphs can be appended to.
@@ -219,6 +221,7 @@ class TrueTypeProgram {
     for (const tag of ['glyf', 'loca', 'head', 'hhea', 'hmtx', 'maxp']) {
       if (!tables.has(tag)) return null;
     }
+    for (const tag of DEVICE_METRIC_TABLES) tables.delete(tag);
     if (TABLES_TIED_TO_GLYPH_COUNT.some((tag) => tables.has(tag))) return null;
     const size = (tag: string) => (tables.get(tag) as Uint8Array).length;
     if (size('head') < 54 || size('hhea') < 36 || size('maxp') < 32) return null;

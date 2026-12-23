@@ -4,6 +4,7 @@ import path from 'node:path';
 import { findPdfLinkSpans } from '@/lib/pdf/link-spans';
 import { buildEmbeddedFontCss } from '@/lib/pdf/engine/fonts';
 import {
+  LETTER_FONT_STACK,
   PAPER_DIMENSIONS_MM,
   PDF_FONT_STACK,
   type PdfExportRequest,
@@ -13,7 +14,7 @@ import {
 
 const PUBLIC_DIR = path.join(process.cwd(), 'public');
 
-const PRINT_CSS = `
+const printCss = (fontStack: string) => `
 html, body {
   margin: 0 !important;
   padding: 0 !important;
@@ -23,7 +24,7 @@ html, body {
   print-color-adjust: exact;
 }
 /* One embedded font stack for every script; never fall back to host fonts. */
-html, body, body * { font-family: ${PDF_FONT_STACK} !important; }
+html, body, body * { font-family: ${fontStack} !important; }
 body { position: relative; }
 .pdf-document { position: relative; }
 .pdf-export-root, .pdf-export-root * { overflow-wrap: anywhere; }
@@ -193,6 +194,8 @@ export async function buildPdfDocumentHtml(
   request: PdfExportRequest,
 ): Promise<string> {
   const fontCss = await buildEmbeddedFontCss();
+  const fontStack =
+    request.typeface === 'letter' ? LETTER_FONT_STACK : PDF_FONT_STACK;
   const paper = resolvePaperSize(request.format, request.orientation);
   const margins = resolveMargins(request.marginMm);
   const headerLines = (request.header?.lines ?? [])
@@ -245,7 +248,7 @@ export async function buildPdfDocumentHtml(
         white-space: pre;
         text-align: center;
         vertical-align: bottom;
-        font-family: ${PDF_FONT_STACK};
+        font-family: ${fontStack};
         font-weight: 600;
         font-size: 18px;
         line-height: 1.25;
@@ -260,7 +263,7 @@ export async function buildPdfDocumentHtml(
         content: "Page " counter(page) " of " counter(pages);
         text-align: center;
         vertical-align: middle;
-        font-family: ${PDF_FONT_STACK};
+        font-family: ${fontStack};
         font-size: 10pt;
         color: #505050;
       }`
@@ -287,7 +290,7 @@ export async function buildPdfDocumentHtml(
   <style>
     ${fontCss}
     ${request.css ?? ''}
-    ${PRINT_CSS}
+    ${printCss(fontStack)}
     @page {
       size: ${paper.widthMm}mm ${paper.heightMm}mm;
       margin: ${topMargin}mm ${margins.right}mm ${bottomMargin}mm ${margins.left}mm;
