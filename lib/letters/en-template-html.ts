@@ -28,7 +28,7 @@ const LETTER_STYLE = `
 `;
 
 const ROOT =
-  'white-space: normal; font-family: inherit; font-size: 14px; line-height: 1.55; color: #000; margin: 0; font-weight: normal;';
+  'white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.10; color: #000; margin: 0; font-weight: normal;';
 
 const CLOSING = `<div class="right-tab">
     Yours faithfully,
@@ -496,7 +496,7 @@ To,<br>
   ${CLOSING}
 </div>`,
 
-  'medical-assistance': `<div class="letter-content" style="white-space: normal; font-family: inherit; font-size: 14px; line-height: 1.65; color: #000; margin: 20px; font-weight: normal;">
+  'medical-assistance': `<div class="letter-content" style="white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.10; color: #000; margin: 20px; font-weight: normal;">
   <style>
     .var { font-weight: bold; }
     .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }

@@ -213,8 +213,6 @@ function buildTemplateHtml(options: {
     options.letterLocale === 'mr'
       ? '"Noto Sans Devanagari","Kohinoor Devanagari","ITF Devanagari","Nirmala UI",system-ui,sans-serif'
       : 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
-  const fontSizePx =
-    options.paperSize === 'a4' ? 16 : options.paperSize === 'b5' ? 15 : 14;
 
   const bodyHtml = highlightPlaceholders(
     stripLetterheadFromHtml(options.templateHtml),
@@ -280,8 +278,8 @@ function buildTemplateHtml(options: {
       white-space: normal;
       color: #000;
       margin: 0;
-      font-size: ${fontSizePx}px;
-      line-height: 1.75;
+      font-size: 16px;
+      line-height: 1.10;
       font-family: inherit;
     }
     .letter-closing, .right-tab, .right-tab-sign, .signature, .signature-line {

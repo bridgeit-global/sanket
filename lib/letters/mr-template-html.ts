@@ -30,7 +30,7 @@ const LETTER_STYLE = `
 `;
 
 const ROOT =
-  'white-space: normal; font-family: inherit; font-size: 14px; line-height: 1.55; color: #000; margin: 0; font-weight: normal;';
+  'white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.10; color: #000; margin: 0; font-weight: normal;';
 
 const CLOSING = `<div class="right-tab">
     आपली विश्वासू,
