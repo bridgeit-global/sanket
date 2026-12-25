@@ -279,7 +279,7 @@ function buildTemplateHtml(options: {
       color: #000;
       margin: 0;
       font-size: 16px;
-      line-height: 1.10;
+      line-height: 1.25;
       font-family: inherit;
     }
     .letter-closing, .right-tab, .right-tab-sign, .signature, .signature-line {

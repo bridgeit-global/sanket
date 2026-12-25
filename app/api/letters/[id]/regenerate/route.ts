@@ -10,6 +10,10 @@ import {
 } from '@/lib/db/queries';
 import { buildRenderedLetterHtml } from '@/lib/letters/render-template';
 import {
+  applyLetterTypography,
+  readLetterTypography,
+} from '@/lib/letters/typography';
+import {
   resolveLegacyRationLetterType,
   type LetterLocale,
   type LetterType,
@@ -60,7 +64,7 @@ export async function POST(
     }
 
     const documentTypes = await getDocumentTypes({ activeOnly: false });
-    const renderedHtml = buildRenderedLetterHtml(
+    const templateHtml = buildRenderedLetterHtml(
       resolvedLetterType,
       master.templateHtml,
       letter.fields as Parameters<typeof buildRenderedLetterHtml>[2],
@@ -68,6 +72,11 @@ export async function POST(
       master.letterheadUrl,
       master.letterheadMode,
       documentTypes,
+    );
+    // The size and spacing picked for this letter outlive the template refresh.
+    const renderedHtml = applyLetterTypography(
+      templateHtml,
+      readLetterTypography(letter.renderedHtml),
     );
 
     const updatedLetter = await updateLetterRenderedHtml({

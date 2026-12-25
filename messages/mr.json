@@ -1280,6 +1280,8 @@
       "letterType": "पत्राचा प्रकार",
       "letterLanguage": "पत्राची भाषा",
       "paperSize": "कागदाचा आकार",
+      "fontSize": "अक्षरांचा आकार",
+      "lineSpacing": "ओळींमधील अंतर",
       "to": "प्रति",
       "secondaryTo": "दुसरी प्रति",
       "addSecondaryAddress": "दुसरा पत्ता जोडा",

@@ -24,11 +24,11 @@ const LETTER_STYLE = `
     .letter-closing { text-align: right; }
     .letter-closing .signature-line { text-align: right; }
     .recipient-bottom { margin-top: 25px; font-weight: normal; max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: normal; }
-    .letter-title { text-align: center; font-weight: bold; font-size: 16px; margin: 16px 0 20px; text-decoration: underline; }
+    .letter-title { text-align: center; font-weight: bold; font-size: 1em; margin: 16px 0 20px; text-decoration: underline; }
 `;
 
 const ROOT =
-  'white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.10; color: #000; margin: 0; font-weight: normal;';
+  'white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.25; color: #000; margin: 0; font-weight: normal;';
 
 const CLOSING = `<div class="right-tab">
     Yours faithfully,
@@ -496,7 +496,7 @@ To,<br>
   ${CLOSING}
 </div>`,
 
-  'medical-assistance': `<div class="letter-content" style="white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.10; color: #000; margin: 20px; font-weight: normal;">
+  'medical-assistance': `<div class="letter-content" style="white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.25; color: #000; margin: 20px; font-weight: normal;">
   <style>
     .var { font-weight: bold; }
     .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }

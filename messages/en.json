@@ -1280,6 +1280,8 @@
       "letterType": "Letter Type",
       "letterLanguage": "Letter Language",
       "paperSize": "Paper Size",
+      "fontSize": "Font Size",
+      "lineSpacing": "Line Spacing",
       "to": "To",
       "secondaryTo": "Secondary To",
       "addSecondaryAddress": "Add secondary address",

@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_LETTER_TYPOGRAPHY } from '@/lib/letters/typography';
 import { LETTER_FONT_STACK } from '@/lib/pdf/engine/types';
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -42,7 +43,7 @@ const LETTER_PREVIEW_CONTENT_CLASSES =
   // Templates use block margins / <br> for structure — do not use pre-wrap or
   // pretty-printed HTML indentation becomes huge blank lines in PDF/print.
   // Do NOT force font-size / line-height inherit — templates set their own
-  // (16px / 1.10 by default) and must match PDF capture.
+  // (16px / 1.25 by default) and must match PDF capture.
   '[&_.letter-content]:whitespace-normal [&_.letter-content]:text-black ' +
   // Closing / signature always right-aligned across every letter type.
   // !important so stored/editor HTML without inline styles still aligns.
@@ -157,9 +158,9 @@ function withLetterAddressWidthStyle(html: string): string {
  * Shared typography for preview / print / PDF so all three stay WYSIWYG.
  * Fallback for templates without their own size; matches the template defaults.
  */
-const LETTER_PRINT_FONT_SIZE_PX = 16;
+const LETTER_PRINT_FONT_SIZE_PX = DEFAULT_LETTER_TYPOGRAPHY.fontSizePx;
 
-const LETTER_PRINT_LINE_HEIGHT = 1.1;
+const LETTER_PRINT_LINE_HEIGHT = DEFAULT_LETTER_TYPOGRAPHY.lineHeight;
 
 const LETTER_PREVIEW_PAGE_GAP_PX = 16;
 
@@ -300,7 +301,7 @@ export function createLetterExportElement(
   letterContent.style.margin = '0';
   letterContent.style.whiteSpace = 'normal';
   letterContent.style.fontFamily = fontFamily;
-  // Preserve template font-size / line-height (16px / 1.10 by default).
+  // Preserve template font-size / line-height (16px / 1.25 by default).
   if (!letterContent.style.fontSize) {
     letterContent.style.fontSize = `${LETTER_PRINT_FONT_SIZE_PX}px`;
   }

@@ -162,6 +162,15 @@ import {
   resolveLetterheadUrl,
 } from '@/lib/letters/letterhead';
 import { buildRenderedLetterHtml, type LetterheadMode } from '@/lib/letters/render-template';
+import {
+  DEFAULT_LETTER_TYPOGRAPHY,
+  LETTER_FONT_SIZES_PX,
+  LETTER_LINE_HEIGHTS,
+  applyLetterTypography,
+  readLetterTypography,
+  withCurrentOption,
+  type LetterTypography,
+} from '@/lib/letters/typography';
 import { getDefaultTemplateHtml } from '@/lib/letters/default-template-html';
 import {
   getCustomTemplatePlaceholders,
@@ -1979,6 +1988,9 @@ export function LetterGeneration({
   const translateReqIdRef = useRef<Partial<Record<ManualAddressKey, number>>>({});
   const [paperSizeDraft, setPaperSizeDraft] = useState<LetterPaperSize>(() =>
     getDefaultLetterPaperSize('fees'),
+  );
+  const [typography, setTypography] = useState<LetterTypography>(
+    DEFAULT_LETTER_TYPOGRAPHY,
   );
   const [regeneratingLetterId, setRegeneratingLetterId] = useState<string | null>(null);
   const [selectedSavedLetterId, setSelectedSavedLetterId] = useState<string | null>(
@@ -3809,7 +3821,7 @@ export function LetterGeneration({
     [savedLetters, editingLetterId],
   );
 
-  const activeBody = useMemo(() => {
+  const templateBody = useMemo(() => {
     const fields = {
       ...getFieldsForLetterType(activeTab, {
         generalFields,
@@ -3860,6 +3872,11 @@ export function LetterGeneration({
     activeTemplateHtml,
     documentTypes,
   ]);
+
+  const activeBody = useMemo(
+    () => applyLetterTypography(templateBody, typography),
+    [templateBody, typography],
+  );
 
   const activeTitle = (() => {
     const base = resolveTypeLabel(activeTab);
@@ -5769,6 +5786,7 @@ export function LetterGeneration({
     setActiveTab(letter.letterType);
     setLetterTypeReady(true);
     setPaperSizeDraft(resolveSavedLetterPaperSize(letter));
+    setTypography(readLetterTypography(letter.renderedHtml));
     setSelectedLetterMasterId(letter.letterMasterId);
     setIsGeneratorCollapsed(false);
     setFieldErrors({});
@@ -6076,6 +6094,7 @@ export function LetterGeneration({
       toRationOffice: '',
     });
     setFieldErrors({});
+    setTypography(DEFAULT_LETTER_TYPOGRAPHY);
     draftEpochRef.current += 1;
     if (editingLetterIdRef.current) {
       editBaselineRef.current = null;
@@ -7273,6 +7292,66 @@ export function LetterGeneration({
                       </Select>
                     </FieldGroup>
                   ) : null;
+                const fontSizeField = (
+                  <FieldGroup label={lt('letterGeneration.fields.fontSize')}>
+                    <Select
+                      value={String(typography.fontSizePx)}
+                      onValueChange={(value) =>
+                        setTypography((prev) => ({
+                          ...prev,
+                          fontSizePx: Number(value),
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        className="h-10"
+                        aria-label={lt('letterGeneration.fields.fontSize')}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {withCurrentOption(
+                          LETTER_FONT_SIZES_PX,
+                          typography.fontSizePx,
+                        ).map((size) => (
+                          <SelectItem key={size} value={String(size)}>
+                            {size}px
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldGroup>
+                );
+                const lineSpacingField = (
+                  <FieldGroup label={lt('letterGeneration.fields.lineSpacing')}>
+                    <Select
+                      value={String(typography.lineHeight)}
+                      onValueChange={(value) =>
+                        setTypography((prev) => ({
+                          ...prev,
+                          lineHeight: Number(value),
+                        }))
+                      }
+                    >
+                      <SelectTrigger
+                        className="h-10"
+                        aria-label={lt('letterGeneration.fields.lineSpacing')}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {withCurrentOption(
+                          LETTER_LINE_HEIGHTS,
+                          typography.lineHeight,
+                        ).map((spacing) => (
+                          <SelectItem key={spacing} value={String(spacing)}>
+                            {spacing.toFixed(2)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldGroup>
+                );
 
                 if (clientOnly) {
                   return (
@@ -7281,12 +7360,14 @@ export function LetterGeneration({
                         {languageField}
                       </div>
                       {renderHoistedCommonFieldsForClientOnly()}
-                      {paperField || (editingLetterId && templateField) ? (
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-                          {paperField}
-                          {editingLetterId ? templateField : null}
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                        {paperField}
+                        <div className="grid grid-cols-2 gap-3 md:gap-4">
+                          {fontSizeField}
+                          {lineSpacingField}
                         </div>
-                      ) : null}
+                        {editingLetterId ? templateField : null}
+                      </div>
                     </div>
                   );
                 }
@@ -7296,6 +7377,8 @@ export function LetterGeneration({
                     {letterTypeField}
                     {languageField}
                     {paperField}
+                    {fontSizeField}
+                    {lineSpacingField}
                     {templateField}
                   </div>
                 );
