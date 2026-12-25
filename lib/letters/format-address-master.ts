@@ -276,6 +276,80 @@ export function formatAddressMasterRecipient(
     : `${displayHolder}, ${addressText}`;
 }
 
+function normalizeAddressText(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+}
+
+function isSameAddressText(a: string, b: string): boolean {
+  const left = normalizeAddressText(a);
+  return Boolean(left) && left === normalizeAddressText(b);
+}
+
+function endsWithAddressText(line: string, ending: string): boolean {
+  const tail = normalizeAddressText(ending);
+  return Boolean(tail) && normalizeAddressText(line).endsWith(` ${tail}`);
+}
+
+/**
+ * Prepare an address master row for printing on letters (the stored row is untouched).
+ *
+ * - Organisations often repeat their name as address line 1. Letters print the
+ *   name above the address, so the repeated line is dropped.
+ * - Some ration offices store only the place as the name. When line 1 is that
+ *   office ("1-A Azad Maidan" / "Rationing Office 1-A – Azad Maidan") it becomes
+ *   the name, like the other ration offices; ration letters already print
+ *   "Rationing Officer" above it. Otherwise ("Mumbai") the position is added, as
+ *   letters do not print positions for offices.
+ */
+export function toLetterAddress<
+  T extends AddressMasterAddressParts & {
+    name: string;
+    nameMr: string;
+    addressType: string;
+    holderNameEn?: string;
+    holderNameMr?: string;
+    positionTitleEn?: string;
+    positionTitleMr?: string;
+  },
+>(row: T): T {
+  const result = { ...row };
+
+  const positionEn = (row.positionTitleEn ?? '').trim();
+  const positionMr = (row.positionTitleMr ?? '').trim();
+  if (
+    row.addressType === 'ration_office' &&
+    positionEn &&
+    positionMr &&
+    row.nameMr.trim() &&
+    !isSameAddressText(positionEn, row.name)
+  ) {
+    if (endsWithAddressText(row.line1En, row.name) && endsWithAddressText(row.line1Mr, row.nameMr)) {
+      result.name = row.line1En.trim();
+      result.nameMr = row.line1Mr.trim();
+    } else {
+      result.name = `${positionEn}, ${row.name}`;
+      result.nameMr = `${positionMr}, ${row.nameMr}`;
+      result.positionTitleEn = '';
+      result.positionTitleMr = '';
+    }
+    result.holderNameEn = result.name;
+    result.holderNameMr = result.nameMr;
+  }
+
+  if (isSameAddressText(result.name, row.line1En) && (row.line2En || row.line3En).trim()) {
+    result.line1En = row.line2En.trim() ? row.line2En : row.line3En;
+    result.line2En = row.line2En.trim() ? row.line3En : '';
+    result.line3En = '';
+  }
+  if (isSameAddressText(result.nameMr, row.line1Mr) && (row.line2Mr || row.line3Mr).trim()) {
+    result.line1Mr = row.line2Mr.trim() ? row.line2Mr : row.line3Mr;
+    result.line2Mr = row.line2Mr.trim() ? row.line3Mr : '';
+    result.line3Mr = '';
+  }
+
+  return result;
+}
+
 function escapeAddressHtmlText(value: string): string {
   return value
     .replace(/&/g, '&amp;')

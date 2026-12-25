@@ -202,6 +202,7 @@ import {
   parseFreeTextAddressForLocale,
   sanitizeAddressPartsLocations,
   type AddressMasterAddressParts,
+  toLetterAddress,
 } from '@/lib/letters/format-address-master';
 import { restoreLetterAddress } from '@/lib/letters/restore-letter-address';
 import { isMinisterAddressType } from '@/lib/letters/address-types';
@@ -3425,7 +3426,7 @@ export function LetterGeneration({
       const res = await fetch('/api/addresses?includeInactive=true');
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || 'Failed to fetch addresses');
-      setAddresses((json?.addresses ?? []) as AddressMasterRow[]);
+      setAddresses(((json?.addresses ?? []) as AddressMasterRow[]).map(toLetterAddress));
     } catch (error) {
       console.error('Failed to fetch addresses', error);
       toast.error(t('letterGeneration.addresses.fetchError'));
