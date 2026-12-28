@@ -24,7 +24,6 @@ import {
   getLetterPaperContentWidthPx,
   getLetterPaperHeightPx,
   getLetterPaperWidthPx,
-  LETTER_PAPER_BOTTOM_MARGIN_MM,
   LETTER_PAPER_DIMENSIONS_MM,
   LETTER_PAPER_MARGIN_MM,
   type LetterPaperSize,
@@ -236,7 +235,7 @@ function getLetterBodyPaddingPx(
   const pxPerMm = getLetterLayoutPxPerMm(paperSize);
   const marginMm = LETTER_PAPER_MARGIN_MM[paperSize];
   const side = marginMm * pxPerMm;
-  const bottom = LETTER_PAPER_BOTTOM_MARGIN_MM[paperSize] * pxPerMm;
+  const bottom = side;
   if (hasLetterhead && isFirstPage) {
     const headerPaddingMm = getLetterheadContentPaddingMm(paperSize);
     return {

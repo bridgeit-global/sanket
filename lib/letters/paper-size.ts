@@ -17,33 +17,12 @@ export const LETTER_PAPER_DIMENSIONS_MM: Record<
   b5: { widthMm: 176, heightMm: 250 },
 };
 
+/** Margins of the printed letter. The preview uses them too, so it shows what prints. */
 export const LETTER_PAPER_MARGIN_MM: Record<LetterPaperSize, number> = {
   a4: 15,
   a5: 15,
   b5: 12,
 };
-
-/**
- * Bottom page inset (mm), shared by the preview and the PDF so both break pages
- * at the same place. Small, so letters can use the page, but clear of the edge
- * strip most printers cannot reach.
- */
-export const LETTER_PAPER_BOTTOM_MARGIN_MM: Record<LetterPaperSize, number> = {
-  a4: 5,
-  a5: 5,
-  b5: 5,
-};
-
-/** Page margins for a letter PDF. */
-export function getLetterPdfMarginMm(paperSize: LetterPaperSize) {
-  const side = LETTER_PAPER_MARGIN_MM[paperSize];
-  return {
-    top: side,
-    right: side,
-    bottom: LETTER_PAPER_BOTTOM_MARGIN_MM[paperSize],
-    left: side,
-  };
-}
 
 export function isRationLetterPaperType(letterType: LetterType | string): boolean {
   return (
@@ -148,9 +127,8 @@ export function getLetterPageContentHeightCssPx(
 ): number {
   const { widthMm, heightMm } = LETTER_PAPER_DIMENSIONS_MM[paperSize];
   const marginMm = LETTER_PAPER_MARGIN_MM[paperSize];
-  const bottomMarginMm = LETTER_PAPER_BOTTOM_MARGIN_MM[paperSize];
   const topInsetMm = hasLetterhead ? headerPaddingMm : marginMm;
-  const contentHeightMm = Math.max(1, heightMm - topInsetMm - bottomMarginMm);
+  const contentHeightMm = Math.max(1, heightMm - topInsetMm - marginMm);
   const contentWidthMm = Math.max(1, widthMm - marginMm * 2);
   const contentWidthPx = getLetterPaperContentWidthPx(paperSize);
   return contentHeightMm * (contentWidthPx / contentWidthMm);
