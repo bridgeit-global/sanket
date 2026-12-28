@@ -6,6 +6,7 @@ import type {
   PdfDocumentInfo,
   PdfExpectedField,
   PdfExportRequest,
+  PdfMarginMm,
   PdfTypeface,
   PdfValidationIssue,
 } from '@/lib/pdf/engine/types';
@@ -26,7 +27,7 @@ export type ExportElementToPdfOptions = {
   documentType?: string;
   format?: PdfPageFormat;
   orientation?: 'portrait' | 'landscape';
-  marginMm?: number;
+  marginMm?: PdfMarginMm;
   /**
    * Lay the template out at a fixed CSS width so the PDF is identical
    * whatever device requested it. Defaults to the element's current width.
@@ -356,7 +357,10 @@ export async function exportElementToPdf(
     fileName,
     format,
     orientation,
-    marginMm: Math.max(0, Math.min(25, marginMm)),
+    marginMm:
+      typeof marginMm === 'number'
+        ? Math.max(0, Math.min(25, marginMm))
+        : marginMm,
     header,
     footer,
     pageBackground,

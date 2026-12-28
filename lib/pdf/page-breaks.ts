@@ -88,6 +88,33 @@ function collectLineRangesPx(
   }
 
   lines.sort((a, b) => a.top - b.top || a.bottom - b.bottom);
+  return separateLineRanges(lines);
+}
+
+/**
+ * Glyph boxes are taller than tightly set lines, so neighbours overlap. Join
+ * boxes on the same line, then meet halfway between lines: that is the line-box
+ * edge, where the PDF breaks pages.
+ */
+function separateLineRanges(sorted: LineRangePx[]): LineRangePx[] {
+  const lines: LineRangePx[] = [];
+  for (const { top, bottom } of sorted) {
+    const last = lines[lines.length - 1];
+    if (last && (top + bottom) / 2 < last.bottom && top - last.top < (last.bottom - last.top) / 2) {
+      last.bottom = Math.max(last.bottom, bottom);
+    } else {
+      lines.push({ top, bottom });
+    }
+  }
+  for (let i = 1; i < lines.length; i++) {
+    const previous = lines[i - 1]!;
+    const line = lines[i]!;
+    if (previous.bottom > line.top) {
+      const edge = Math.floor((previous.bottom + line.top) / 2);
+      previous.bottom = edge;
+      line.top = edge;
+    }
+  }
   return lines;
 }
 
@@ -449,14 +476,12 @@ function snapCutOutOfLineInterior(
   cutY: number,
   renderedPx: number,
   lineRangesPx: LineRangePx[],
-  /** Pull cut slightly above line.top to absorb DOM↔canvas drift. */
-  safetyPx = 2,
 ): number {
   for (const line of lineRangesPx) {
     if (cutY <= line.top || cutY >= line.bottom) continue;
     // Mid-glyph cut — push the whole line to the next page when possible.
     if (line.top > renderedPx + 1) {
-      return Math.max(renderedPx + 1, line.top - safetyPx);
+      return Math.max(renderedPx + 1, line.top);
     }
     return line.bottom;
   }
@@ -598,11 +623,7 @@ export function pickSliceHeightPx(args: {
   }
 
   // Never end inside a glyph — snap out of any line interior.
-  // Safety grows with line height so DOM↔html2canvas drift doesn't re-cut glyphs.
   const sampleLine = lineRangesPx[0];
-  const safetyPx = sampleLine
-    ? Math.max(4, Math.round((sampleLine.bottom - sampleLine.top) * 0.2))
-    : 4;
   const clearancePx = sampleLine
     ? Math.max(2, Math.round((sampleLine.bottom - sampleLine.top) * 0.12))
     : 2;
@@ -612,7 +633,6 @@ export function pickSliceHeightPx(args: {
     targetEnd,
     renderedPx,
     lineRangesPx,
-    safetyPx,
   );
 
   let best: number | null = null;
@@ -629,7 +649,6 @@ export function pickSliceHeightPx(args: {
     cutY,
     renderedPx,
     lineRangesPx,
-    safetyPx,
   );
   cutY = snapCutToNearestLineGap(
     cutY,

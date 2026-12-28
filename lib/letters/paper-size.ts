@@ -23,12 +23,27 @@ export const LETTER_PAPER_MARGIN_MM: Record<LetterPaperSize, number> = {
   b5: 12,
 };
 
-/** Bottom page inset (mm). 0 so letter content can use the full page height. */
+/**
+ * Bottom page inset (mm), shared by the preview and the PDF so both break pages
+ * at the same place. Small, so letters can use the page, but clear of the edge
+ * strip most printers cannot reach.
+ */
 export const LETTER_PAPER_BOTTOM_MARGIN_MM: Record<LetterPaperSize, number> = {
-  a4: 0,
-  a5: 0,
-  b5: 0,
+  a4: 5,
+  a5: 5,
+  b5: 5,
 };
+
+/** Page margins for a letter PDF. */
+export function getLetterPdfMarginMm(paperSize: LetterPaperSize) {
+  const side = LETTER_PAPER_MARGIN_MM[paperSize];
+  return {
+    top: side,
+    right: side,
+    bottom: LETTER_PAPER_BOTTOM_MARGIN_MM[paperSize],
+    left: side,
+  };
+}
 
 export function isRationLetterPaperType(letterType: LetterType | string): boolean {
   return (

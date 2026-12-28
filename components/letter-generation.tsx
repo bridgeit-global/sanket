@@ -185,6 +185,7 @@ import {
   isRationLetterPaperType,
   LETTER_PAPER_DIMENSIONS_MM,
   LETTER_PAPER_MARGIN_MM,
+  getLetterPdfMarginMm,
   resolveLetterPaperSize,
   type LetterPaperSize,
 } from '@/lib/letters/paper-size';
@@ -4811,7 +4812,7 @@ export function LetterGeneration({
         documentType: 'letter',
         format: paperSize,
         orientation: 'portrait',
-        marginMm: LETTER_PAPER_MARGIN_MM[paperSize],
+        marginMm: getLetterPdfMarginMm(paperSize),
         captureWidthPx: getLetterPaperContentWidthPx(paperSize),
         typeface: 'letter',
         destination: 'blob',

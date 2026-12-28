@@ -15,6 +15,11 @@ import {
   stripLetterheadFromHtml,
 } from '@/lib/letters/letterhead';
 import {
+  OTHER_PAGE_LINES_CSS,
+  canHideOtherPageLines,
+  hideOtherPageLines,
+} from '@/lib/letters/preview-page-lines';
+import {
   getLetterPageContentHeightCssPx,
   getLetterPaperContentWidthPx,
   getLetterPaperHeightPx,
@@ -163,6 +168,9 @@ const LETTER_PRINT_FONT_SIZE_PX = DEFAULT_LETTER_TYPOGRAPHY.fontSizePx;
 const LETTER_PRINT_LINE_HEIGHT = DEFAULT_LETTER_TYPOGRAPHY.lineHeight;
 
 const LETTER_PREVIEW_PAGE_GAP_PX = 16;
+
+/** How far marks can reach beyond a line's box at the largest letter size. */
+const LINE_OVERHANG_PX = 10;
 
 /** Max dialog width so modal preview can use the full paper width at 96dpi. */
 export function getLetterPreviewDialogMaxWidthClass(
@@ -388,6 +396,9 @@ export function LetterPreview({
   // so glyphs are never clipped mid-line (same logic as PDF export).
   const [pageStartOffsetsPx, setPageStartOffsetsPx] = useState<number[]>([0]);
 
+  const [wholeLines, setWholeLines] = useState(false);
+  const pageContentRefs = useRef<Array<HTMLDivElement | null>>([]);
+
   const displayScale = fitScale * zoomFactor;
   const zoomPercent = Math.round(zoomFactor * 100);
 
@@ -476,6 +487,36 @@ export function LetterPreview({
     firstPageContentHeightPx,
     subsequentPageContentHeightPx,
   ]);
+
+  // Show each page's own lines whole instead of cutting across them.
+  useLayoutEffect(() => {
+    if (!canHideOtherPageLines()) return;
+    setWholeLines(true);
+
+    let showLines: Array<() => void> = [];
+    const apply = () => {
+      for (const show of showLines) show();
+      showLines =
+        pageStartOffsetsPx.length < 2
+          ? []
+          : pageStartOffsetsPx.flatMap((startPx, index) => {
+              const content = pageContentRefs.current[index];
+              return content
+                ? [hideOtherPageLines(content, startPx, pageStartOffsetsPx[index + 1])]
+                : [];
+            });
+    };
+
+    let cancelled = false;
+    apply();
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) apply();
+    });
+    return () => {
+      cancelled = true;
+      for (const show of showLines) show();
+    };
+  }, [contentHtml, paperSize, pageStartOffsetsPx]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -626,6 +667,7 @@ export function LetterPreview({
         !toolbarTarget && 'md:space-y-3',
       )}
     >
+      {wholeLines ? <style>{OTHER_PAGE_LINES_CSS}</style> : null}
       {toolbar}
 
       <div
@@ -690,13 +732,20 @@ export function LetterPreview({
                     }}
                   >
                     <div
-                      className="overflow-hidden"
+                      className={wholeLines ? undefined : 'overflow-hidden'}
                       style={{
                         height: sliceHeightPx,
                         maxHeight: pageContentHeightPx,
+                        // Room for marks that reach past the first and last line.
+                        clipPath: wholeLines
+                          ? `inset(-${LINE_OVERHANG_PX}px 0)`
+                          : undefined,
                       }}
                     >
                       <div
+                        ref={(node) => {
+                          pageContentRefs.current[pageIndex] = node;
+                        }}
                         className={LETTER_PREVIEW_CONTENT_CLASSES}
                         style={{
                           width: contentWidthPx,

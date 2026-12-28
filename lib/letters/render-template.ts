@@ -250,7 +250,7 @@ function formatBelowSignatureBlock(
   if (items.length === 0) return '';
   const heading =
     typedHeading.trim() || (locale === 'mr' ? 'सोबत :' : 'Enclosures:');
-  return `<div class="below-signature" style="margin-top:16px; text-align:left; text-indent:0; font-weight:normal; max-width:100%; overflow-wrap:anywhere;"><div class="enclosure-heading" style="break-after:avoid;">${escapeHtmlText(heading)}</div>${formatLetterListHtml(items, locale)}</div>`;
+  return `<div class="below-signature" style="display:flex;align-items:flex-start;gap:6px;margin-top:0;text-align:left;text-indent:0;font-weight:normal;max-width:100%;"><span class="enclosure-heading" style="flex:0 0 auto;white-space:nowrap;">${escapeHtmlText(heading)}</span><div style="flex:1;min-width:0;overflow-wrap:anywhere;">${formatLetterListHtml(items, locale)}</div></div>`;
 }
 
 /** Place optional text under the signature on stored general templates. */

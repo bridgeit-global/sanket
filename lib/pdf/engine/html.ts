@@ -36,6 +36,14 @@ body { position: relative; }
 .pdf-export-root .pdf-avoid-break { break-inside: avoid; page-break-inside: avoid; }
 `;
 
+/** Break letters where the on-screen preview does (`paginateLetterContentRoot`). */
+const LETTER_PAGE_BREAK_CSS = `
+.pdf-export-root, .pdf-export-root * { orphans: 1; widows: 1; }
+.right-tab:has(+ .right-tab), .right-tab:has(+ .right-tab-sign),
+.signature-line:has(+ .signature-line) { break-after: avoid; }
+.right-tab, .right-tab-sign, .signature-line { break-inside: avoid; }
+`;
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -291,6 +299,7 @@ export async function buildPdfDocumentHtml(
     ${fontCss}
     ${request.css ?? ''}
     ${printCss(fontStack)}
+    ${request.typeface === 'letter' ? LETTER_PAGE_BREAK_CSS : ''}
     @page {
       size: ${paper.widthMm}mm ${paper.heightMm}mm;
       margin: ${topMargin}mm ${margins.right}mm ${bottomMargin}mm ${margins.left}mm;
