@@ -42,6 +42,7 @@ import {
 } from '@/lib/letters/general-letter-table';
 import { resolveLetterFormBase } from '@/lib/letters/letter-type-options';
 import { collectGeneralLetterCcLines } from '@/lib/letters/general-letter-cc';
+import { letterListItems } from '@/lib/letters/general-letter-list';
 
 const PLACEHOLDER_PATTERN = /\{\{(\w+)\}\}/g;
 
@@ -192,15 +193,29 @@ function formatSalutationBlock(salutation: string | undefined): string {
   return `<div class="salutation">${escapeHtmlText(text)}</div>`;
 }
 
-/** "संदर्भ" / "Reference" line under the subject. Empty text omits the line. */
+/**
+ * One item prints as plain text. Several print as a numbered list where each
+ * item starts on its own line and wraps under its text, not under the number.
+ */
+function formatLetterListHtml(items: string[], locale: LetterLocale): string {
+  if (items.length <= 1) return escapeHtmlText(items[0] ?? '');
+  return items
+    .map(
+      (item, index) =>
+        `<div class="letter-list-item" style="display:flex;align-items:flex-start;gap:6px;"><span style="flex:0 0 auto;min-width:1.2em;white-space:nowrap;">${toLocaleDigits(String(index + 1), locale)}.</span><span style="flex:1;min-width:0;overflow-wrap:anywhere;">${escapeHtmlText(item)}</span></div>`,
+    )
+    .join('');
+}
+
+/** "संदर्भ" / "Reference" block under the subject. Empty text omits it. */
 function formatSandarbhBlock(
   sandarbh: string | undefined,
   locale: LetterLocale,
 ): string {
-  const text = (sandarbh ?? '').trim();
-  if (!text) return '';
+  const items = letterListItems(sandarbh);
+  if (items.length === 0) return '';
   const label = locale === 'mr' ? 'संदर्भ:' : 'Reference:';
-  return `<div class="subject" style="display:flex;align-items:flex-start;gap:6px;margin-bottom:12px;font-weight:normal;"><span class="subject-label" style="flex:0 0 auto;white-space:nowrap;font-weight:normal;">${label}</span><span class="subject-text" style="flex:1;text-align:left;font-weight:bold;">${escapeHtmlText(text)}</span></div>`;
+  return `<div class="subject" style="display:flex;align-items:flex-start;gap:6px;margin-bottom:12px;font-weight:normal;"><span class="subject-label" style="flex:0 0 auto;white-space:nowrap;font-weight:normal;">${label}</span><span class="subject-text" style="flex:1;text-align:left;font-weight:normal;">${formatLetterListHtml(items, locale)}</span></div>`;
 }
 
 /** Place the optional sandarbh line after the subject on stored general templates. */
@@ -222,24 +237,20 @@ function ensureGeneralSandarbhPlaceholder(templateHtml: string): string {
 
 /** Headings already typed at the start of saved enclosure text. */
 const ENCLOSURE_HEADING_RE =
-  /^\s*(?:enclosures?|annexures?|सोबत|संलग्नक|सहपत्रे)(?:\s*[:：-]|\s*$)/i;
+  /^\s*(?:enclosures?|annexures?|सोबत|संलग्नक|सहपत्रे)(?:[^\S\n]*[:：-]|[^\S\n]*(?=\n|$))/i;
 
+/** "सोबत" / "Enclosures" block under the signature. Empty text omits it. */
 function formatBelowSignatureBlock(
   text: string | undefined,
   locale: LetterLocale,
 ): string {
   const normalized = (text ?? '').replace(/\r\n?/g, '\n');
-  if (!normalized.trim()) return '';
-  // Keep spaces and blank lines the user typed. HTML would otherwise collapse them.
-  const html = escapeHtmlText(normalized)
-    .replace(/ /g, '&nbsp;')
-    .replace(/\t/g, '&nbsp;&nbsp;&nbsp;&nbsp;')
-    .replace(/\n/g, '<br>');
-  const heading = locale === 'mr' ? 'सोबत :' : 'Enclosures:';
-  const headingHtml = ENCLOSURE_HEADING_RE.test(normalized)
-    ? ''
-    : `<div class="enclosure-heading" style="font-weight:bold;">${heading}</div>`;
-  return `<div class="below-signature" style="margin-top:16px; text-align:left; text-indent:0; font-weight:normal; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere;">${headingHtml}${html}</div>`;
+  const typedHeading = normalized.match(ENCLOSURE_HEADING_RE)?.[0] ?? '';
+  const items = letterListItems(normalized.slice(typedHeading.length));
+  if (items.length === 0) return '';
+  const heading =
+    typedHeading.trim() || (locale === 'mr' ? 'सोबत :' : 'Enclosures:');
+  return `<div class="below-signature" style="margin-top:16px; text-align:left; text-indent:0; font-weight:normal; max-width:100%; overflow-wrap:anywhere;"><div class="enclosure-heading" style="break-after:avoid;">${escapeHtmlText(heading)}</div>${formatLetterListHtml(items, locale)}</div>`;
 }
 
 /** Place optional text under the signature on stored general templates. */

@@ -240,7 +240,7 @@ export type GeneralLetterFields = CommonLetterFields & {
   ccRecipients: string;
   subject: string;
   /**
-   * Earlier-letter citation printed under the subject (संदर्भ).
+   * Earlier-letter citations printed under the subject (संदर्भ), one per line.
    * Optional; empty omits it from the letter.
    */
   sandarbh: string;
@@ -251,7 +251,7 @@ export type GeneralLetterFields = CommonLetterFields & {
   /** One signature line per line. */
   signatureParagraphs: string;
   /**
-   * Optional enclosures: documents that accompany the letter, printed under the signature.
+   * Optional enclosures (सोबत), one per line, printed under the signature.
    * Empty string omits them from the letter.
    */
   belowSignature: string;

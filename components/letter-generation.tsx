@@ -112,6 +112,7 @@ import {
   serializeGeneralLetterCcRecipients,
   type GeneralLetterCcRecipient,
 } from '@/lib/letters/general-letter-cc';
+import { letterListItems, letterListRows } from '@/lib/letters/general-letter-list';
 import {
   buildLetterBody,
   DEFAULT_BIRTH_CERTIFICATE_OFFICE_NAME,
@@ -1440,6 +1441,90 @@ export type GovFollowUpLetterPrefill = {
   locationName?: string;
   pendingWith?: string;
 };
+
+/** One input per list item, stored as one item per line. */
+function LetterListFields({
+  locale,
+  value,
+  onValueChange,
+  label,
+  placeholder,
+  addLabel,
+  removeLabel,
+}: {
+  locale: LetterLocale;
+  value: string;
+  onValueChange: (value: string) => void;
+  label: string;
+  placeholder?: string;
+  addLabel: string;
+  removeLabel: string;
+}) {
+  const rows = letterListRows(value);
+  const commit = (next: string[]) => onValueChange(next.join('\n'));
+
+  return (
+    <div className="space-y-2">
+      {rows.map((row, index) => (
+        // Rows are plain text lines, so position is their only identity.
+        // eslint-disable-next-line react/no-array-index-key
+        <div key={index} className="flex items-center gap-2">
+          {rows.length > 1 ? (
+            <span className="w-6 shrink-0 text-right text-sm text-muted-foreground">
+              {toLocaleDigits(String(index + 1), locale)}.
+            </span>
+          ) : null}
+          <div className="min-w-0 flex-1">
+            <LocaleTextInput
+              locale={locale}
+              value={row}
+              onValueChange={(text) =>
+                commit(rows.map((item, i) => (i === index ? text : item)))
+              }
+              onPaste={(event) => {
+                // A pasted list fills one row per item.
+                const items = letterListItems(
+                  filterLocaleText(event.clipboardData.getData('text'), locale),
+                );
+                if (items.length < 2) return;
+                event.preventDefault();
+                commit([
+                  ...rows.slice(0, row.trim() ? index + 1 : index),
+                  ...items,
+                  ...rows.slice(index + 1),
+                ]);
+              }}
+              placeholder={placeholder}
+              aria-label={`${label} ${index + 1}`}
+            />
+          </div>
+          {rows.length > 1 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-10 shrink-0 text-muted-foreground hover:text-destructive"
+              onClick={() => commit(rows.filter((_, i) => i !== index))}
+              aria-label={`${removeLabel} ${index + 1}`}
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-10 w-full sm:w-auto"
+        onClick={() => commit([...rows, ''])}
+      >
+        <Plus className="mr-1.5 size-4" />
+        {addLabel}
+      </Button>
+    </div>
+  );
+}
 
 function GeneralLetterTableFields({
   locale,
@@ -7889,15 +7974,16 @@ export function LetterGeneration({
                         />
                       </FieldGroup>
                       <FieldGroup label={lt('letterGeneration.fields.sandarbh')}>
-                        <LocaleTextInput
+                        <LetterListFields
                           locale={letterLocale}
                           value={generalFields.sandarbh ?? ''}
-                          onValueChange={(sandarbh) => {
-                            setGeneralFields({ ...generalFields, sandarbh });
-                          }}
-                          placeholder={lt(
-                            'letterGeneration.placeholders.sandarbh',
-                          )}
+                          onValueChange={(sandarbh) =>
+                            setGeneralFields((prev) => ({ ...prev, sandarbh }))
+                          }
+                          label={lt('letterGeneration.fields.sandarbh')}
+                          placeholder={lt('letterGeneration.placeholders.sandarbh')}
+                          addLabel={lt('letterGeneration.fields.addSandarbh')}
+                          removeLabel={lt('letterGeneration.fields.removeSandarbh')}
                         />
                       </FieldGroup>
                       <FieldGroup
@@ -8054,14 +8140,15 @@ export function LetterGeneration({
                         </div>
                       </FieldGroup>
                       <FieldGroup label={lt('letterGeneration.fields.belowSignature')}>
-                        <LocaleTextarea
+                        <LetterListFields
                           locale={letterLocale}
                           value={generalFields.belowSignature ?? ''}
                           onValueChange={(belowSignature) =>
                             setGeneralFields((prev) => ({ ...prev, belowSignature }))
                           }
-                          rows={4}
-                          aria-label={lt('letterGeneration.fields.belowSignature')}
+                          label={lt('letterGeneration.fields.belowSignature')}
+                          addLabel={lt('letterGeneration.fields.addEnclosure')}
+                          removeLabel={lt('letterGeneration.fields.removeEnclosure')}
                         />
                         <p className="mt-1.5 text-xs text-muted-foreground">
                           {lt('letterGeneration.fields.belowSignatureHint')}
