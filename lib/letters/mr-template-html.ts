@@ -30,7 +30,7 @@ const LETTER_STYLE = `
 `;
 
 const ROOT =
-  'white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.25; color: #000; margin: 0; font-weight: normal;';
+  'white-space: normal; font-family: inherit; font-size: 15px; line-height: 1.43; color: #000; margin: 0; font-weight: normal;';
 
 const CLOSING = `<div class="right-tab">
     आपली विश्वासू,
@@ -462,7 +462,7 @@ export const MR_TEMPLATE_HTML: Record<LetterType, string> = {
   <p class="paragraph">
     माझ्या अणुशक्ती नगर विधानसभा मतदारसंघातील <span class="var">{{salutation}}</span> <span class="var">{{applicantName}}</span> यांनी खालील व्यक्तीचे QR Code असलेले जन्म प्रमाणपत्र मिळण्याबाबत माझ्याकडे विनंती केली आहे.
   </p>
-  <p class="member-list" style="margin: 8px 0 12px 28px;">
+  <p class="member-list" style="margin: 8px 0 12px 48px;">
     नाव : <span class="var">{{personName}}</span><br>
     जन्म दिनांक : <span class="var">{{dateOfBirth}}</span><br>
     जन्म नोंदणी क्रमांक : <span class="var">{{birthRegistrationNo}}</span>

@@ -18,6 +18,7 @@ import { toast } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { formatDisplayDateTimeIST } from '@/lib/ist-date';
 import { LetterPreview } from '@/components/letter-preview';
+import { applyLetterLayout } from '@/lib/letters/letter-layout';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -923,7 +924,10 @@ export function LetterTemplateMasterManager({
                   <div className="max-h-[min(80vh,52rem)] overflow-auto rounded-lg border bg-muted/20 p-3 sm:p-4">
                     {form.templateHtml.trim() ? (
                       <LetterPreview
-                        html={form.templateHtml}
+                        html={applyLetterLayout(
+                          form.templateHtml,
+                          form.letterLocale,
+                        )}
                         paperSize={form.paperSize}
                         letterheadUrl={previewLetterheadUrl}
                         letterLocale={form.letterLocale}

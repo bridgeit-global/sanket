@@ -19,7 +19,9 @@ FONTS = Path(__file__).resolve().parent.parent / 'public' / 'fonts'
 SOURCE = FONTS / 'SakalMarathi-Regular.ttf'
 TARGET = FONTS / 'EOfficeMarathi-Bold.ttf'
 FAMILY = 'eOffice Marathi'
-STRENGTH = 130  # Extra stem weight in font units (2048 per em).
+# Extra stem weight in font units (2048 per em); matches Word's own bold, which
+# draws a 0.32pt outline around 10pt text.
+STRENGTH = 66
 
 font = TTFont(SOURCE)
 units = font['head'].unitsPerEm
@@ -34,7 +36,7 @@ for index, name in enumerate(font.getGlyphOrder()):
     face.load_glyph(index, freetype.FT_LOAD_NO_HINTING | freetype.FT_LOAD_NO_BITMAP)
     outline = face.glyph.outline
     error = freetype.FT_Outline_EmboldenXY(
-        ctypes.byref(outline._FT_Outline), STRENGTH * 64, STRENGTH * 32
+        ctypes.byref(outline._FT_Outline), STRENGTH * 64, STRENGTH * 64
     )
     if error:
         raise SystemExit(f'Could not embolden {name}: {error}')
@@ -48,7 +50,7 @@ for index, name in enumerate(font.getGlyphOrder()):
     # FreeType grows shapes up and to the right; centre them again.
     bold.coordinates = GlyphCoordinates(
         [
-            (round(x / 64 - STRENGTH / 2), round(y / 64 - STRENGTH / 4))
+            (round(x / 64 - STRENGTH / 2), round(y / 64 - STRENGTH / 2))
             for x, y in outline.points
         ]
     )

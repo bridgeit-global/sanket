@@ -7,10 +7,17 @@ export type LetterTypography = {
 export const LETTER_FONT_SIZES_PX = [15, 16, 17, 18, 19, 20];
 
 export const LETTER_LINE_HEIGHTS = [
-  1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.45, 1.5,
+  1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4, 1.43, 1.45, 1.5,
 ];
 
+/** Same as 10pt single-spaced Sakal Marathi in Word. */
 export const DEFAULT_LETTER_TYPOGRAPHY: LetterTypography = {
+  fontSizePx: 15,
+  lineHeight: 1.43,
+};
+
+/** What saved letters without their own size have always printed with. */
+export const UNSIZED_LETTER_TYPOGRAPHY: LetterTypography = {
   fontSizePx: 16,
   lineHeight: 1.25,
 };
@@ -19,7 +26,7 @@ const LETTER_CONTENT_TAG =
   /<div\b[^>]*\bclass="(?:[^"]*\s)?letter-content(?:\s[^"]*)?"[^>]*>/i;
 const STYLE_ATTRIBUTE = /\sstyle="([^"]*)"/i;
 
-/** Typography a rendered letter already carries; defaults fill what is missing. */
+/** Typography a rendered letter already carries. */
 export function readLetterTypography(html: string): LetterTypography {
   const tag = html.match(LETTER_CONTENT_TAG)?.[0] ?? '';
   const style = tag.match(STYLE_ATTRIBUTE)?.[1] ?? '';
@@ -28,10 +35,10 @@ export function readLetterTypography(html: string): LetterTypography {
   return {
     fontSizePx: fontSize
       ? Number(fontSize[1])
-      : DEFAULT_LETTER_TYPOGRAPHY.fontSizePx,
+      : UNSIZED_LETTER_TYPOGRAPHY.fontSizePx,
     lineHeight: lineHeight
       ? Number(lineHeight[1])
-      : DEFAULT_LETTER_TYPOGRAPHY.lineHeight,
+      : UNSIZED_LETTER_TYPOGRAPHY.lineHeight,
   };
 }
 

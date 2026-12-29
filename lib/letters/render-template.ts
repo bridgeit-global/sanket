@@ -1,3 +1,4 @@
+import { applyLetterLayout } from '@/lib/letters/letter-layout';
 import {
   formatIndianAmount,
   toLocaleDigits,
@@ -602,5 +603,9 @@ export function buildRenderedLetterHtml(
     applyEnglishSubjectHangingIndent(htmlForRender),
     renderFields,
   );
-  return wrapLetterWithLetterhead(contentHtml, letterheadUrl, letterheadMode);
+  return wrapLetterWithLetterhead(
+    applyLetterLayout(contentHtml, locale),
+    letterheadUrl,
+    letterheadMode,
+  );
 }

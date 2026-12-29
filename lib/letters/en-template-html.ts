@@ -28,7 +28,7 @@ const LETTER_STYLE = `
 `;
 
 const ROOT =
-  'white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.25; color: #000; margin: 0; font-weight: normal;';
+  'white-space: normal; font-family: inherit; font-size: 15px; line-height: 1.43; color: #000; margin: 0; font-weight: normal;';
 
 const CLOSING = `<div class="right-tab">
     Yours faithfully,
@@ -482,7 +482,7 @@ To,<br>
   <p class="paragraph">
     <span class="var">{{salutation}}</span> <span class="var">{{applicantName}}</span> of my Anushakti Nagar Assembly Constituency has requested me for a birth certificate with a QR code for the following person.
   </p>
-  <p class="member-list" style="margin: 8px 0 12px 28px;">
+  <p class="member-list" style="margin: 8px 0 12px 48px;">
     Name: <span class="var">{{personName}}</span><br>
     Date of birth: <span class="var">{{dateOfBirth}}</span><br>
     Birth registration number: <span class="var">{{birthRegistrationNo}}</span>
@@ -496,7 +496,7 @@ To,<br>
   ${CLOSING}
 </div>`,
 
-  'medical-assistance': `<div class="letter-content" style="white-space: normal; font-family: inherit; font-size: 16px; line-height: 1.25; color: #000; margin: 20px; font-weight: normal;">
+  'medical-assistance': `<div class="letter-content" style="white-space: normal; font-family: inherit; font-size: 15px; line-height: 1.43; color: #000; margin: 20px; font-weight: normal;">
   <style>
     .var { font-weight: bold; }
     .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
