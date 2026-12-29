@@ -28,6 +28,7 @@ export type LetterTypeOption = {
  */
 export function resolveLetterFormBase(letterType: string): LetterType {
   if (isWardLetterType(letterType)) return 'ward';
+  if (letterType === 'sanjay-gandhi-niradhar-grant') return 'sanjay-gandhi-niradhar';
   if (isLetterType(letterType)) return letterType;
   return 'general';
 }
@@ -153,6 +154,8 @@ const SERVICE_NAME_TO_LETTER_TYPE: Array<{ match: string; letterType: string }> 
   { match: 'medical aid', letterType: 'medical-assistance' },
   { match: 'cancer-related assistance', letterType: 'medical-assistance' },
   { match: 'cancer related assistance', letterType: 'medical-assistance' },
+  // New grant before the restart letter, whose shorter names also match it.
+  { match: 'sanjay gandhi niradhar anudan', letterType: 'sanjay-gandhi-niradhar-grant' },
   { match: 'sanjay gandhi niradhar yojana', letterType: 'sanjay-gandhi-niradhar' },
   { match: 'sanjay gandhi niradhar', letterType: 'sanjay-gandhi-niradhar' },
   { match: 'sanjay gandhi niradha', letterType: 'sanjay-gandhi-niradhar' },

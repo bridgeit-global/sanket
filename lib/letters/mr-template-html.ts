@@ -528,6 +528,30 @@ export const MR_TEMPLATE_HTML: Record<LetterType, string> = {
   ${CLOSING}
 </div>`,
 
+  'sanjay-gandhi-niradhar-grant': `<div class="letter-content" style="${ROOT}">
+  <style>${LETTER_STYLE}</style>
+  <div class="top-row">
+    <div>संदर्भ क्र. <span class="var">{{referencePrefix}}</span>/<span class="var">{{referenceNo}}</span></div>
+    <div>दि. <span class="var">{{date}}</span></div>
+  </div>
+प्रति,<br>
+  <div class="address">
+    <span class="var" style="font-weight: bold;">{{officeName}}</span>,<br>
+    <span style="font-weight: normal;">{{officeAddress}}</span>
+  </div>
+  ${subjectHtml('संजय गांधी निराधार अनुदान योजनेअंतर्गत आर्थिक सहाय्य मंजूर करणेबाबत.')}
+  <div class="salutation">
+    महोदय,
+  </div>
+  <p class="paragraph">
+    <span class="var">{{fullName}}</span>, रा. <span style="font-weight: normal;">{{address}}</span> यांना आपणाकडे पाठवीत आहे. सदर अर्जदार आर्थिकदृष्ट्या दुर्बल असून त्यांना उदरनिर्वाहासाठी आर्थिक अडचणींचा सामना करावा लागत आहे.
+  </p>
+  <p class="paragraph">
+    तरी, सदर अर्जदाराच्या अर्जाची व आवश्यक कागदपत्रांची तपासणी करून, पात्रतेनुसार संजय गांधी निराधार अनुदान योजनेअंतर्गत मासिक आर्थिक सहाय्य मंजूर करण्यात यावे, ही विनंती.
+  </p>
+  ${CLOSING}
+</div>`,
+
   ward: WARD_TEMPLATE_HTML,
   ...Object.fromEntries(
     WARD_LETTER_TYPES.map((type) => [type, wardIssueTemplateHtml(type)]),

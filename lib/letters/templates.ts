@@ -53,6 +53,8 @@ export const LETTER_TYPES = [
   'qr-birth-certificate',
   'medical-assistance',
   'sanjay-gandhi-niradhar',
+  /** New grant request; shares the `sanjay-gandhi-niradhar` form. */
+  'sanjay-gandhi-niradhar-grant',
   /** @deprecated Prefer specific ward-* letter types */
   'ward',
   ...WARD_LETTER_TYPES,

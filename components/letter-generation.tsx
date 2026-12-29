@@ -3595,6 +3595,8 @@ export function LetterGeneration({
 
   const formTab = resolveLetterFormBase(activeTab);
   const generalLetterForm = formTab === 'general';
+  /** The grant request has no salutation, stoppage month or life certificate. */
+  const niradharRestartForm = activeTab === 'sanjay-gandhi-niradhar';
 
   useEffect(() => {
     const issued = editBaselineRef.current;
@@ -4530,22 +4532,24 @@ export function LetterGeneration({
         sanjayGandhiNiradharFields.officeName,
         requiredMsg,
       );
-      requireField(
-        errors,
-        'salutation',
-        sanjayGandhiNiradharFields.salutation,
-        requiredMsg,
-      );
-      requireField(errors, 'fullName', sanjayGandhiNiradharFields.fullName, requiredMsg);
-      requireField(
-        errors,
-        'stoppedFrom',
-        sanjayGandhiNiradharFields.stoppedFrom,
-        requiredMsg,
-      );
-      if (!tryParseDisplayToIso(sanjayGandhiNiradharFields.lifeCertificateDate)) {
-        errors.lifeCertificateDate = lt('letterGeneration.validation.dateRequired');
+      if (niradharRestartForm) {
+        requireField(
+          errors,
+          'salutation',
+          sanjayGandhiNiradharFields.salutation,
+          requiredMsg,
+        );
+        requireField(
+          errors,
+          'stoppedFrom',
+          sanjayGandhiNiradharFields.stoppedFrom,
+          requiredMsg,
+        );
+        if (!tryParseDisplayToIso(sanjayGandhiNiradharFields.lifeCertificateDate)) {
+          errors.lifeCertificateDate = lt('letterGeneration.validation.dateRequired');
+        }
       }
+      requireField(errors, 'fullName', sanjayGandhiNiradharFields.fullName, requiredMsg);
       requireAddress('office', sanjayGandhiNiradharFields.officeAddress);
       requireAddress('applicant', sanjayGandhiNiradharFields.address);
     } else if (formTab === 'ward') {
@@ -10059,56 +10063,60 @@ export function LetterGeneration({
                           )
                         : null}
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-                        <FieldGroup label={lt('letterGeneration.fields.gender')} required>
-                          <Select
-                            value={sanjayGandhiNiradharFields.gender}
-                            onValueChange={(value: PersonGender) =>
-                              setSanjayGandhiNiradharFields((prev) => ({
-                                ...prev,
-                                gender: value,
-                                salutation: resolveSalutation(letterLocale, value),
-                              }))
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="male">
-                                {lt('letterGeneration.gender.male')}
-                              </SelectItem>
-                              <SelectItem value="female">
-                                {lt('letterGeneration.gender.female')}
-                              </SelectItem>
-                              <SelectItem value="other">
-                                {lt('letterGeneration.gender.other')}
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </FieldGroup>
-                        <FieldGroup
-                          label={lt('letterGeneration.fields.salutation')}
-                          required
-                          error={fieldErrors.salutation}
-                        >
-                          <LocaleTextInput
-                            locale={letterLocale}
-                            value={sanjayGandhiNiradharFields.salutation}
-                            onValueChange={(salutation) => {
-                              setSanjayGandhiNiradharFields((prev) => ({
-                                ...prev,
-                                salutation,
-                              }));
-                              if (fieldErrors.salutation) {
-                                setFieldErrors((prev) => ({
-                                  ...prev,
-                                  salutation: undefined,
-                                }));
-                              }
-                            }}
-                            required
-                          />
-                        </FieldGroup>
+                        {niradharRestartForm ? (
+                          <>
+                            <FieldGroup label={lt('letterGeneration.fields.gender')} required>
+                              <Select
+                                value={sanjayGandhiNiradharFields.gender}
+                                onValueChange={(value: PersonGender) =>
+                                  setSanjayGandhiNiradharFields((prev) => ({
+                                    ...prev,
+                                    gender: value,
+                                    salutation: resolveSalutation(letterLocale, value),
+                                  }))
+                                }
+                              >
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="male">
+                                    {lt('letterGeneration.gender.male')}
+                                  </SelectItem>
+                                  <SelectItem value="female">
+                                    {lt('letterGeneration.gender.female')}
+                                  </SelectItem>
+                                  <SelectItem value="other">
+                                    {lt('letterGeneration.gender.other')}
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FieldGroup>
+                            <FieldGroup
+                              label={lt('letterGeneration.fields.salutation')}
+                              required
+                              error={fieldErrors.salutation}
+                            >
+                              <LocaleTextInput
+                                locale={letterLocale}
+                                value={sanjayGandhiNiradharFields.salutation}
+                                onValueChange={(salutation) => {
+                                  setSanjayGandhiNiradharFields((prev) => ({
+                                    ...prev,
+                                    salutation,
+                                  }));
+                                  if (fieldErrors.salutation) {
+                                    setFieldErrors((prev) => ({
+                                      ...prev,
+                                      salutation: undefined,
+                                    }));
+                                  }
+                                }}
+                                required
+                              />
+                            </FieldGroup>
+                          </>
+                        ) : null}
                         <FieldGroup
                           label={lt('letterGeneration.fields.fullName')}
                           required
@@ -10210,57 +10218,59 @@ export function LetterGeneration({
                           )
                         }
                       />
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
-                        <FieldGroup
-                          label={lt('letterGeneration.fields.stoppedFrom')}
-                          required
-                          error={fieldErrors.stoppedFrom}
-                        >
-                          <LocaleTextInput
-                            locale={letterLocale}
-                            value={sanjayGandhiNiradharFields.stoppedFrom}
-                            onValueChange={(stoppedFrom) => {
-                              setSanjayGandhiNiradharFields((prev) => ({
-                                ...prev,
-                                stoppedFrom,
-                              }));
-                              if (fieldErrors.stoppedFrom) {
-                                setFieldErrors((prev) => ({
-                                  ...prev,
-                                  stoppedFrom: undefined,
-                                }));
-                              }
-                            }}
-                            placeholder={lt('letterGeneration.placeholders.stoppedFrom')}
+                      {niradharRestartForm ? (
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
+                          <FieldGroup
+                            label={lt('letterGeneration.fields.stoppedFrom')}
                             required
-                          />
-                        </FieldGroup>
-                        <FieldGroup
-                          label={lt('letterGeneration.fields.lifeCertificateDate')}
-                          required
-                          error={fieldErrors.lifeCertificateDate}
-                        >
-                          <LetterDatePicker
-                            locale={letterLocale}
-                            value={sanjayGandhiNiradharFields.lifeCertificateDate}
-                            onValueChange={(lifeCertificateDate) => {
-                              setSanjayGandhiNiradharFields((prev) => ({
-                                ...prev,
-                                lifeCertificateDate,
-                              }));
-                              if (fieldErrors.lifeCertificateDate) {
-                                setFieldErrors((prev) => ({
+                            error={fieldErrors.stoppedFrom}
+                          >
+                            <LocaleTextInput
+                              locale={letterLocale}
+                              value={sanjayGandhiNiradharFields.stoppedFrom}
+                              onValueChange={(stoppedFrom) => {
+                                setSanjayGandhiNiradharFields((prev) => ({
                                   ...prev,
-                                  lifeCertificateDate: undefined,
+                                  stoppedFrom,
                                 }));
-                              }
-                            }}
-                            placeholder={lt(
-                              'letterGeneration.placeholders.lifeCertificateDate',
-                            )}
-                          />
-                        </FieldGroup>
-                      </div>
+                                if (fieldErrors.stoppedFrom) {
+                                  setFieldErrors((prev) => ({
+                                    ...prev,
+                                    stoppedFrom: undefined,
+                                  }));
+                                }
+                              }}
+                              placeholder={lt('letterGeneration.placeholders.stoppedFrom')}
+                              required
+                            />
+                          </FieldGroup>
+                          <FieldGroup
+                            label={lt('letterGeneration.fields.lifeCertificateDate')}
+                            required
+                            error={fieldErrors.lifeCertificateDate}
+                          >
+                            <LetterDatePicker
+                              locale={letterLocale}
+                              value={sanjayGandhiNiradharFields.lifeCertificateDate}
+                              onValueChange={(lifeCertificateDate) => {
+                                setSanjayGandhiNiradharFields((prev) => ({
+                                  ...prev,
+                                  lifeCertificateDate,
+                                }));
+                                if (fieldErrors.lifeCertificateDate) {
+                                  setFieldErrors((prev) => ({
+                                    ...prev,
+                                    lifeCertificateDate: undefined,
+                                  }));
+                                }
+                              }}
+                              placeholder={lt(
+                                'letterGeneration.placeholders.lifeCertificateDate',
+                              )}
+                            />
+                          </FieldGroup>
+                        </div>
+                      ) : null}
                     </TabsContent>
 
                     <TabsContent value="ward" className="mt-0 space-y-4">

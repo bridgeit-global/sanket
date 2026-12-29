@@ -203,6 +203,18 @@ export function getDefaultLetterAddressTypeLinks(): LetterAddressTypeLinkSeed[] 
       addressType: 'general',
       sortOrder: 2,
     },
+    {
+      letterType: 'sanjay-gandhi-niradhar-grant',
+      addressField: 'office',
+      addressType: 'office',
+      sortOrder: 1,
+    },
+    {
+      letterType: 'sanjay-gandhi-niradhar-grant',
+      addressField: 'applicant',
+      addressType: 'general',
+      sortOrder: 2,
+    },
     { letterType: 'ward', addressField: 'to', addressType: 'office', sortOrder: 1 },
     ...WARD_LETTER_TYPES.map((letterType) => ({
       letterType,

@@ -562,6 +562,32 @@ To,<br>
   ${CLOSING}
 </div>`,
 
+  'sanjay-gandhi-niradhar-grant': `<div class="letter-content" style="${ROOT}">
+  <style>${LETTER_STYLE}</style>
+  <div class="top-row">
+    <div>Ref. No. <span class="var">{{referencePrefix}}</span>/<span class="var">{{referenceNo}}</span></div>
+    <div>Date: <span class="var">{{date}}</span></div>
+  </div>
+To,<br>
+  <div class="address">
+    <span class="var" style="font-weight: bold;">{{officeName}}</span>,<br>
+    <span style="font-weight: normal;">{{officeAddress}}</span>
+  </div>
+  <div class="subject">
+    <span style="font-weight: normal;">Subject:</span> Regarding sanction of financial assistance under the Sanjay Gandhi Niradhar Anudan Yojana.
+  </div>
+  <div class="salutation">
+    Sir/Madam,
+  </div>
+  <p class="paragraph">
+    I am referring <span class="var">{{fullName}}</span>, residing at <span style="font-weight: normal;">{{address}}</span>, to you. The applicant is economically weak and is facing financial difficulties in meeting their livelihood.
+  </p>
+  <p class="paragraph">
+    Kindly verify the application and the necessary documents and, subject to eligibility, sanction monthly financial assistance under the Sanjay Gandhi Niradhar Anudan Yojana.
+  </p>
+  ${CLOSING}
+</div>`,
+
   ward: WARD_TEMPLATE_HTML,
   ...Object.fromEntries(
     WARD_LETTER_TYPES.map((type) => [type, wardIssueTemplateHtml(type)]),

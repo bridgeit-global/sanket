@@ -67,6 +67,10 @@ const BASE_TEMPLATE_NAMES: Record<
     en: 'Sanjay Gandhi Niradhar Yojana Restart',
     mr: 'संजय गांधी निराधार योजना चालूकरण',
   },
+  'sanjay-gandhi-niradhar-grant': {
+    en: 'Sanjay Gandhi Niradhar Anudan Yojana',
+    mr: 'संजय गांधी निराधार अनुदान योजना',
+  },
   ward: { en: 'Ward Letter', mr: 'प्रभाग पत्र' },
 };
 

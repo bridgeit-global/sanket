@@ -21,6 +21,7 @@ const FORCE_LETTER_TYPE_BY_NAME: Record<string, string> = {
   'Medical Aid': 'medical-assistance',
   'Cancer-Related Assistance': 'medical-assistance',
   'Sanjay Gandhi Niradhar Yojana': 'sanjay-gandhi-niradhar',
+  'Sanjay Gandhi Niradhar Anudan Yojana': 'sanjay-gandhi-niradhar-grant',
 };
 
 type SeedService = {
