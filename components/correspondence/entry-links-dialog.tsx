@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Link2, Loader2, Search, X } from 'lucide-react';
+import { ReplyCheck } from '@/components/secretary/reply-check';
 import { toast } from '@/components/toast';
 import { Button } from '@/components/ui/button';
 import { Combobox } from '@/components/ui/combobox';
@@ -160,6 +161,12 @@ export function EntryLinksDialog({
                       {t(`correspondence.${link.direction}.${link.kind}`)}
                     </p>
                     {letter(link.entry)}
+                    {link.kind === 'reply_to' && entryId && !data.restricted && !link.entry.restricted ? (
+                      <ReplyCheck
+                        replyId={link.direction === 'outgoing' ? entryId : link.entry.id}
+                        originalId={link.direction === 'outgoing' ? link.entry.id : entryId}
+                      />
+                    ) : null}
                   </div>
                   <Button
                     type="button"

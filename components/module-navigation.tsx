@@ -24,6 +24,7 @@ import {
   BookOpenText,
   ClipboardCheck,
   PhoneCall,
+  Sparkles,
 } from 'lucide-react';
 import { SidebarMenu, SidebarMenuItem } from '@/components/ui/sidebar';
 import type { ModuleDefinition } from '@/lib/module-constants';
@@ -37,6 +38,7 @@ import { cn } from '@/lib/utils';
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
+  'ai-secretary': Sparkles,
   'daily-programme': CalendarDays,
   'back-office': Building2,
   sir: ClipboardCheck,
@@ -62,6 +64,7 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
 const getModuleTranslationKey = (moduleKey: string): string => {
   const keyMap: Record<string, string> = {
     dashboard: 'modules.dashboard.label',
+    'ai-secretary': 'modules.aiSecretary.label',
     'daily-programme': 'modules.dailyProgramme.label',
     'back-office': 'modules.backOffice.label',
     sir: 'modules.sir.label',

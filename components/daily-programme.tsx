@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef, type CSSProperties } from 'react';
 import { useModalBack } from '@/hooks/use-modal-back';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Printer, Calendar, Pencil, CheckCircle2, XCircle, Clock, Paperclip, ChevronDown, ChevronUp } from 'lucide-react';
+import { Printer, Calendar, Pencil, CheckCircle2, XCircle, Clock, Paperclip, ChevronDown, ChevronUp, Mail } from 'lucide-react';
 import { format, parseISO, startOfToday } from 'date-fns';
 import { enIN } from 'date-fns/locale';
 import {
@@ -1476,6 +1477,12 @@ export function DailyProgramme({
                       </div>
                     </div>
                     <div className="flex flex-col gap-2 sm:flex-row w-full sm:w-auto">
+                      <Button variant="outline" size="sm" asChild className="w-full sm:w-auto min-h-11">
+                        <Link href="/modules/daily-programme/invitations">
+                          <Mail className="mr-2 size-4" />
+                          {t('invitations.title')}
+                        </Link>
+                      </Button>
                       <Button variant="outline" size="sm" onClick={handleResetRange} className="w-full sm:w-auto min-h-11">
                         {t('dailyProgramme.resetRange')}
                       </Button>

@@ -9,6 +9,7 @@ import { NavigationLoadingProvider } from '@/components/navigation-loading-provi
 import { getUserAccessibleModules } from '@/lib/module-access';
 import { ErrorBoundaryWrapper } from '@/components/error-boundary-wrapper';
 import { ModulesProvider } from '@/components/modules-context';
+import { AskAiButton } from '@/components/secretary/ask-ai';
 
 export const experimental_ppr = true;
 
@@ -41,6 +42,9 @@ export default async function ModulesLayout({
                   accessibleModules={modules}
                 >
                   {children}
+                  {modules.some((module) => module.key === 'ai-secretary') ? (
+                    <AskAiButton />
+                  ) : null}
                 </ModulesProvider>
               </ErrorBoundaryWrapper>
             </SidebarInset>

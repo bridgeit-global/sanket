@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -113,12 +113,15 @@ export function AiDraftPanel({
   fields,
   locale,
   draftId,
+  initialDraftId,
   onDraftIdChange,
   onApply,
 }: {
   fields: DraftFields;
   locale: Locale;
   draftId: string | null;
+  /** Draft to open once, from a link. */
+  initialDraftId?: string;
   onDraftIdChange: (id: string | null) => void;
   onApply: (fields: DraftFields, locale: Locale) => void;
 }) {
@@ -273,6 +276,13 @@ export function AiDraftPanel({
       setVerification(latest.verification);
       setUndo(null);
     });
+
+  const openedLink = useRef(false);
+  useEffect(() => {
+    if (!initialDraftId || openedLink.current) return;
+    openedLink.current = true;
+    void openDraft(initialDraftId);
+  });
 
   const submit = () =>
     run('submit', async () => {

@@ -59,6 +59,7 @@ type DraftRow = {
   locale: DraftLocale;
   subject: string;
   instructions: string;
+  options: DraftOptions;
   project_id: string | null;
   current_version: number;
   submitted_by: string | null;
@@ -202,7 +203,7 @@ export async function generateDraft(input: {
       purpose: 'letter_draft',
       userId: input.actor.id,
       draftId: id,
-      system: systemPrompt(input.locale),
+      system: systemPrompt(input.locale, input.options.draftType),
       prompt: generatePrompt({ ...input, sources: entries }),
       schemaName: 'letter',
       jsonSchema: LETTER_JSON,
@@ -273,7 +274,7 @@ export async function reviseDraft(input: {
     purpose: `letter_revise_${input.action}`,
     userId: input.actor.id,
     draftId: draft.id,
-    system: systemPrompt(draft.locale),
+    system: systemPrompt(draft.locale, draft.options.draftType),
     prompt: revisePrompt({ ...input, paragraphIndex: index, earlierInstructions, sources: entries }),
   };
 

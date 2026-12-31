@@ -94,6 +94,15 @@ export const ALL_MODULES: ModuleDefinition[] = [
     defaultRoles: ['admin', 'operator', 'back-office'],
   },
   {
+    key: 'ai-secretary',
+    label: 'AI Secretary',
+    description: "Today's brief, and answers from the office records",
+    route: '/modules/ai-secretary',
+    icon: 'Sparkles',
+    category: 'mla-office',
+    defaultRoles: ['admin'],
+  },
+  {
     key: 'daily-programme',
     label: 'Daily Programme',
     description: 'Create and manage daily programme schedule',
@@ -236,6 +245,7 @@ export function getAllModuleKeys(): string[] {
 
 export const PRIMARY_MODULE_KEYS = [
   'dashboard',
+  'ai-secretary',
   'daily-programme',
   'operator',
   'chat',
@@ -245,6 +255,7 @@ export const PINNED_BOTTOM_MODULE_KEYS = ['profile'] as const;
 
 export const MODULE_DISPLAY_ORDER = [
   'dashboard',
+  'ai-secretary',
   'daily-programme',
   'back-office',
   'sir',
@@ -337,5 +348,6 @@ export const MODULE_KEYS = {
   FIELD_VISITOR: 'field-visitor',
   HIERARCHY: 'hierarchy',
   JOB_FAIR: 'job-fair',
+  AI_SECRETARY: 'ai-secretary',
 } as const;
 

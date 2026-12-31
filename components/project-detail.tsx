@@ -41,6 +41,7 @@ import { ArrowLeft, Edit, Trash2, Plus, FileText, Inbox, Send, Paperclip, Printe
 import { format } from 'date-fns';
 import { SidebarToggle } from '@/components/sidebar-toggle';
 import { ProjectTimeline } from '@/components/correspondence/project-timeline';
+import { ProjectNote } from '@/components/secretary/project-note';
 import { toast } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ProjectsSkeleton } from '@/components/module-skeleton';
@@ -1384,6 +1385,8 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
           </Tabs>
         </CardContent>
       </Card>
+
+      <ProjectNote projectId={projectId} />
 
       <ProjectTimeline projectId={projectId} refreshKey={entries} />
 

@@ -1779,6 +1779,7 @@ export function LetterGeneration({
   isAdmin = false,
   standalone = false,
   clientOnly = false,
+  initialDraftId,
   beneficiaryServiceId,
   govFollowUpMatterId,
   govFollowUpPrefill,
@@ -1798,6 +1799,8 @@ export function LetterGeneration({
    * it is added to the outward register, so it can be edited afterwards.
    */
   clientOnly?: boolean;
+  /** Opens this AI draft in the composer. */
+  initialDraftId?: string;
   beneficiaryServiceId?: string;
   govFollowUpMatterId?: string;
   govFollowUpPrefill?: GovFollowUpLetterPrefill;
@@ -7281,6 +7284,7 @@ export function LetterGeneration({
                   fields={pickDraftFields(generalFields)}
                   locale={letterLocale}
                   draftId={aiDraftId}
+                  initialDraftId={initialDraftId}
                   onDraftIdChange={setAiDraftId}
                   onApply={applyAiDraft}
                 />

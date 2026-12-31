@@ -155,6 +155,14 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/unauthorized', request.url));
     }
 
+    // Invitations are filed in Inward, so register staff open them as well.
+    if (
+      pathname === '/modules/daily-programme/invitations' &&
+      modules.includes('io-register')
+    ) {
+      return NextResponse.next();
+    }
+
     if (!modules.includes(moduleKey)) {
       return NextResponse.redirect(new URL('/unauthorized', request.url));
     }

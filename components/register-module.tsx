@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Printer, Paperclip, Search, X, Upload, Edit, Trash2, FilePenLine, FileType, Link2, PhoneCall } from 'lucide-react';
+import { Printer, Paperclip, Search, X, Upload, Edit, Trash2, FilePenLine, FileType, Link2, Mail, PhoneCall } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { RegisterAttachmentDialog } from '@/components/register-attachment-dialog';
@@ -726,6 +726,14 @@ export function RegisterModule({
 
   return (
     <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+      {type === 'inward' ? (
+        <Button variant="outline" asChild className="min-h-11 self-start print:hidden">
+          <Link href="/modules/daily-programme/invitations">
+            <Mail className="mr-2 size-4" />
+            {t('invitations.title')}
+          </Link>
+        </Button>
+      ) : null}
       {/* Print-only content */}
       <div className="register-print-content hidden">
         <div className="register-print-header">
@@ -1342,6 +1350,22 @@ export function RegisterModule({
                                 <PhoneCall className="h-4 w-4" />
                               </Link>
                             </Button>
+                            {type === 'inward' ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="px-2"
+                                asChild
+                                title={t('invitations.title')}
+                              >
+                                <Link
+                                  href={`/modules/daily-programme/invitations?registerEntryId=${entry.id}`}
+                                  aria-label={t('invitations.title')}
+                                >
+                                  <Mail className="h-4 w-4" />
+                                </Link>
+                              </Button>
+                            ) : null}
                             <Button
                               variant="ghost"
                               size="sm"
@@ -1541,6 +1565,22 @@ export function RegisterModule({
                                     <PhoneCall className="h-4 w-4" />
                                   </Link>
                                 </Button>
+                                {type === 'inward' ? (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="px-2"
+                                    asChild
+                                    title={t('invitations.title')}
+                                  >
+                                    <Link
+                                      href={`/modules/daily-programme/invitations?registerEntryId=${entry.id}`}
+                                      aria-label={t('invitations.title')}
+                                    >
+                                      <Mail className="h-4 w-4" />
+                                    </Link>
+                                  </Button>
+                                ) : null}
                                 <Button
                                   variant="ghost"
                                   size="sm" className="px-2"

@@ -15,6 +15,7 @@ export const DRAFT_TYPES = {
   policy: 'Policy intervention or amendment',
   reply: 'Reply to received correspondence',
   appreciation: 'Appreciation or congratulatory letter',
+  greeting: 'Personal greeting or condolence letter for an occasion',
 } as const;
 
 export const DRAFT_TONES = {

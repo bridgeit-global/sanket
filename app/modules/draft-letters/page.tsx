@@ -26,7 +26,7 @@ export default async function DraftLettersPage({
     redirect('/unauthorized');
   }
 
-  const { letterId, edit } = await searchParams;
+  const { letterId, edit, draftId } = await searchParams;
   const isAdmin = await isUserAdmin(session.user.id);
 
   return (
@@ -39,6 +39,7 @@ export default async function DraftLettersPage({
             clientOnly
             initialLetterId={letterId}
             initialEditLetter={edit === '1'}
+            initialDraftId={draftId}
           />
         </Suspense>
       </div>

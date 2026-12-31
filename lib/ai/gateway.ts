@@ -30,10 +30,15 @@ type Reply = {
   usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number };
 };
 
+/** Reading and questions use a faster model than letters. Both are settings. */
+export type AiModelSetting = 'draft_model' | 'read_model';
+export type AiImage = { contentType: 'image/jpeg' | 'image/png'; base64: string };
+
 async function startRun(input: {
   purpose: string;
   userId: string;
   draftId?: string;
+  model?: AiModelSetting;
 }): Promise<{ id: string; model: string }> {
   return sql.begin(async (tx) => {
     // One request at a time decides whether the monthly limit has room.
@@ -52,7 +57,7 @@ async function startRun(input: {
       throw new AiGatewayError('limit_reached');
     }
 
-    const model = String(settings.get('draft_model') ?? DEFAULT_MODEL);
+    const model = String(settings.get(input.model ?? 'draft_model') ?? DEFAULT_MODEL);
     const [run] = await tx<{ id: string }[]>`
       insert into "AiRun" (purpose, model, user_id, draft_id, cost_usd)
       values (${input.purpose}, ${model}, ${input.userId}, ${input.draftId ?? null},
@@ -66,6 +71,7 @@ async function startRun(input: {
  * The only way letter text reaches an outside AI service: applies masking,
  * no-retention routing, the monthly limit and the usage log.
  * Callers must exclude restricted records before building the prompt.
+ * Private numbers cannot be masked inside `images`, only in text.
  */
 export async function runStructuredAi<T>(input: {
   purpose: string;
@@ -73,6 +79,10 @@ export async function runStructuredAi<T>(input: {
   draftId?: string;
   system: string;
   prompt: string;
+  images?: AiImage[];
+  model?: AiModelSetting;
+  /** For questions people wait on: the model thinks less before answering. */
+  quick?: boolean;
   schemaName: string;
   jsonSchema: Record<string, unknown>;
   schema: ZodType<T>;
@@ -101,9 +111,21 @@ export async function runStructuredAi<T>(input: {
       model: run.model,
       messages: [
         { role: 'system', content: input.system },
-        { role: 'user', content: mask.mask(input.prompt) },
+        {
+          role: 'user',
+          content: input.images?.length
+            ? [
+                { type: 'text', text: mask.mask(input.prompt) },
+                ...input.images.map((image) => ({
+                  type: 'image_url',
+                  image_url: { url: `data:${image.contentType};base64,${image.base64}` },
+                })),
+              ]
+            : mask.mask(input.prompt),
+        },
       ],
       max_tokens: 6000,
+      ...(input.quick ? { reasoning: { effort: 'low' } } : {}),
       provider: { ...OPENROUTER_PRIVATE_ROUTING, require_parameters: true },
       response_format: {
         type: 'json_schema',
