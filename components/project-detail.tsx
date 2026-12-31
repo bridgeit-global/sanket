@@ -40,6 +40,7 @@ import {
 import { ArrowLeft, Edit, Trash2, Plus, FileText, Inbox, Send, Paperclip, Printer, Upload, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { SidebarToggle } from '@/components/sidebar-toggle';
+import { ProjectTimeline } from '@/components/correspondence/project-timeline';
 import { toast } from '@/components/toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ProjectsSkeleton } from '@/components/module-skeleton';
@@ -1383,6 +1384,8 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
           </Tabs>
         </CardContent>
       </Card>
+
+      <ProjectTimeline projectId={projectId} refreshKey={entries} />
 
       {/* Edit Entry Dialog */}
       <Dialog open={!!editingEntry} onOpenChange={() => setEditingEntry(null)}>

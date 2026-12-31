@@ -1005,6 +1005,7 @@ export function mapRegisterEntryRow(row: Row): RegisterEntry {
     govFollowUpMatterId: toStringOrNull(
       row.gov_follow_up_matter_id ?? row.govFollowUpMatterId,
     ),
+    restricted: row.restricted === true,
     createdBy: String(row.created_by ?? row.createdBy),
     createdAt: toDate(row.created_at ?? row.createdAt),
     updatedAt: toDate(row.updated_at ?? row.updatedAt),

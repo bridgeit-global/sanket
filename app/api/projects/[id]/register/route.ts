@@ -38,7 +38,10 @@ export async function GET(
     }
 
     // Fetch all register entries for this project
-    const entries = await getRegisterEntriesByProjectId(id);
+    const canSeeRestricted = await hasModuleAccess(session.user.id, 'io-register');
+    const entries = (await getRegisterEntriesByProjectId(id)).filter(
+      (entry) => canSeeRestricted || !entry.restricted,
+    );
 
     // Fetch attachments for each entry
     const entriesWithAttachments = await Promise.all(

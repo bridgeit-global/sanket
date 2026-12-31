@@ -2,7 +2,7 @@
  * Stream the full voter roll for an election (including religion) to a local CSV.
  *
  * eoffice main DB credentials live in `.env.local.prod` in this repo
- * (project ref dzvothiirlbzozllokry). Staging is `.env.local`.
+ * (project ref dzvothiirlbzozllokry). Staging is `.env.staging`.
  *
  * Usage:
  *   npx tsx scripts/export-election-voters.ts --election 172VS2024 --env .env.local.prod

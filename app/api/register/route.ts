@@ -10,6 +10,15 @@ import {
   registerReferenceExists,
   hasModuleAccess,
 } from '@/lib/db/queries';
+import { isUserAdmin } from '@/lib/db/cadre-queries';
+import { pickDraftFields } from '@/lib/ai-draft/content';
+import {
+  DraftError,
+  claimApprovedDraft,
+  finishDraftRegistration,
+  hasUnapprovedDraftWithSubject,
+  releaseClaimedDraft,
+} from '@/lib/ai-draft/service';
 import { parseReference } from '@/lib/letters/reference-sequence';
 import { canAccessInwardRegister } from '@/lib/register/access';
 import { hasLetterComposerModuleAccess } from '@/lib/letters/letter-composer-access';
@@ -131,7 +140,7 @@ export async function GET(request: NextRequest) {
           search,
           limit,
         });
-        return NextResponse.json(entries);
+        return NextResponse.json(entries.filter((entry) => !entry.restricted));
       }
     }
 
@@ -142,6 +151,8 @@ export async function GET(request: NextRequest) {
       : undefined;
     const projectStatus = projectStatusParam || undefined;
 
+    // ADM users may list inward letters without having the register module.
+    const canOpenRegister = await hasModuleAccess(session.user.id, 'io-register');
     const entries = await getRegisterEntriesWithAttachments({
       type: type || undefined,
       startDate,
@@ -157,7 +168,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(
       type === 'inward'
-        ? entries
+        ? entries.filter((entry) => !entry.restricted || canOpenRegister)
         : await withLetterEditLinks(entries, session.user.id),
     );
   } catch (error) {
@@ -170,6 +181,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  let claimedDraftId: string | null = null;
   try {
     const session = await auth();
 
@@ -193,6 +205,8 @@ export async function POST(request: NextRequest) {
       remark,
       cc: ccInput,
       autoSequence,
+      aiDraftId,
+      aiDraftFields,
     } = body;
 
     const cc = normalizeRegisterCc(ccInput);
@@ -296,13 +310,37 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // An AI draft may be registered only in the exact form a person approved.
+    let draftProjectId: string | null = null;
+    if (type === 'outward' && typeof aiDraftId === 'string' && aiDraftId) {
+      const fields = pickDraftFields(aiDraftFields);
+      if (fields.subject.trim() !== validation.data.subject.trim()) {
+        throw new DraftError('content_changed');
+      }
+      const claimed = await claimApprovedDraft(
+        aiDraftId,
+        {
+          id: session.user.id,
+          isAdmin: await isUserAdmin(session.user.id),
+        },
+        fields,
+      );
+      claimedDraftId = aiDraftId;
+      draftProjectId = claimed.projectId;
+    } else if (
+      type === 'outward' &&
+      (await hasUnapprovedDraftWithSubject(session.user.id, validation.data.subject))
+    ) {
+      throw new DraftError('not_approved');
+    }
+
     const entry = await createRegisterEntry({
       type,
       documentType: docTypeCode ?? undefined,
       date: new Date(date),
       fromTo: validation.data.fromTo,
       subject: validation.data.subject,
-      projectId,
+      projectId: projectId || draftProjectId || undefined,
       mode: validation.data.mode,
       refNo: validation.data.refNo,
       officer: validation.data.officer,
@@ -313,8 +351,28 @@ export async function POST(request: NextRequest) {
       createdBy: session.user.id,
     });
 
+    if (claimedDraftId) {
+      const draftId = claimedDraftId;
+      // The entry exists from here on, so the draft must stay registered.
+      claimedDraftId = null;
+      await finishDraftRegistration(draftId, entry.id, session.user.id);
+    }
+
     return NextResponse.json(entry, { status: 201 });
   } catch (error) {
+    if (claimedDraftId) await releaseClaimedDraft(claimedDraftId).catch(() => {});
+    if (error instanceof DraftError) {
+      return NextResponse.json(
+        {
+          error:
+            error.code === 'content_changed'
+              ? 'The letter was changed after approval. Send it for approval again.'
+              : 'This AI draft must be approved before it can be registered.',
+          code: error.code,
+        },
+        { status: 409 },
+      );
+    }
     console.error('Error creating register entry:', error);
     const message = error instanceof Error ? error.message : '';
     const cause =

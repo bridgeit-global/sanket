@@ -37,7 +37,11 @@ export async function GET(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const entries = await getRegisterEntriesByProjectId(id);
+    // Restricted letters are for people who can open the register.
+    const canSeeRestricted = await hasModuleAccess(session.user.id, 'io-register');
+    const entries = (await getRegisterEntriesByProjectId(id)).filter(
+      (entry) => canSeeRestricted || !entry.restricted,
+    );
     const entriesWithAttachments = await Promise.all(
       entries.map(async (entry) => {
         const attachments = await getRegisterAttachments(entry.id);

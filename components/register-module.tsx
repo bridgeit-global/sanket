@@ -25,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Printer, Paperclip, Search, X, Upload, Edit, Trash2, FilePenLine, FileType, PhoneCall } from 'lucide-react';
+import { Printer, Paperclip, Search, X, Upload, Edit, Trash2, FilePenLine, FileType, Link2, PhoneCall } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { format } from 'date-fns';
 import { RegisterAttachmentDialog } from '@/components/register-attachment-dialog';
@@ -52,6 +52,7 @@ import {
 } from '@/lib/letters/reference-sequence';
 import type { LetterLocale } from '@/lib/letters/templates';
 import type { DocumentTypeMasterRow } from '@/components/document-type-master-page';
+import { EntryLinksDialog } from '@/components/correspondence/entry-links-dialog';
 import { toast } from '@/components/toast';
 import Link from 'next/link';
 import {
@@ -176,6 +177,7 @@ export function RegisterModule({
     createEmptyRegisterForm(type),
   );
   const [attachmentDialogOpen, setAttachmentDialogOpen] = useState(false);
+  const [linksEntry, setLinksEntry] = useState<RegisterEntry | null>(null);
   const [selectedEntry, setSelectedEntry] = useState<RegisterEntry | null>(null);
   const [editingEntry, setEditingEntry] = useState<RegisterEntry | null>(null);
   useModalBack(!!editingEntry, () => setEditingEntry(null));
@@ -1343,6 +1345,15 @@ export function RegisterModule({
                             <Button
                               variant="ghost"
                               size="sm"
+                              onClick={() => setLinksEntry(entry)}
+                              title={t('correspondence.title')}
+                              aria-label={t('correspondence.title')}
+                            >
+                              <Link2 className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
                               onClick={() => startEditEntry(entry)}
                               title="Edit entry"
                             >
@@ -1529,6 +1540,15 @@ export function RegisterModule({
                                   >
                                     <PhoneCall className="h-4 w-4" />
                                   </Link>
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm" className="px-2"
+                                  onClick={() => setLinksEntry(entry)}
+                                  title={t('correspondence.title')}
+                                  aria-label={t('correspondence.title')}
+                                >
+                                  <Link2 className="h-4 w-4" />
                                 </Button>
                                 <Button
                                   variant="ghost"
@@ -1843,6 +1863,12 @@ export function RegisterModule({
         cancelText="Cancel"
         variant="destructive"
         onConfirm={confirmDeleteEntry}
+      />
+
+      <EntryLinksDialog
+        entry={linksEntry}
+        projects={projects}
+        onClose={() => setLinksEntry(null)}
       />
 
       {/* Attachment Dialog */}

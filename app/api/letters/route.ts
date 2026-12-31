@@ -10,33 +10,15 @@ import {
   getRegisterEntryById,
   resolveDocumentTypeReferenceForSave,
 } from '@/lib/db/queries';
-import { toWesternDigits, toLocaleDigits } from '@/lib/locale-digits';
+import { toLocaleDigits } from '@/lib/locale-digits';
 import {
   coerceDocumentType,
-  formatReference,
   normalizeReferencePrefix,
   parseReference,
 } from '@/lib/letters/reference-sequence';
+import { replaceReferenceInHtml } from '@/lib/letters/replace-reference';
 import { resolveLetterPaperSize } from '@/lib/letters/paper-size';
 import { hasLetterComposerSessionAccess } from '@/lib/letters/letter-composer-access';
-
-function replaceReferenceInHtml(
-  html: string,
-  oldNumber: string,
-  newNumber: number,
-  locale: string,
-): string {
-  const oldWestern = toWesternDigits(oldNumber).replace(/\D/g, '');
-  if (!oldWestern) return html;
-  const newWestern = String(newNumber);
-  const oldLocalized = toLocaleDigits(oldWestern, locale === 'mr' ? 'mr' : 'en');
-  const newLocalized = toLocaleDigits(newWestern, locale === 'mr' ? 'mr' : 'en');
-  return html
-    .split(oldLocalized)
-    .join(newLocalized)
-    .split(oldWestern)
-    .join(newWestern);
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -221,14 +203,10 @@ export async function POST(request: NextRequest) {
     if (clientNumber) {
       nextHtml = replaceReferenceInHtml(
         nextHtml,
+        code,
         clientNumber,
         resolved.number,
-        locale,
       );
-      const clientFull = formatReference(code, clientNumber);
-      if (clientFull && clientFull !== resolved.fullReference) {
-        nextHtml = nextHtml.split(clientFull).join(resolved.fullReference);
-      }
     }
 
     const letter = await createLetter({

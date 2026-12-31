@@ -6,9 +6,14 @@ import { defineConfig, devices } from '@playwright/test';
  */
 import { config } from 'dotenv';
 
+import { assertNotMainDatabase } from './lib/supabase/main-database-guard';
+
 config({
   path: '.env.local',
 });
+
+// These tests register users and save data.
+assertNotMainDatabase(process.env, 'The browser test suite');
 
 /* Use process.env.PORT by default and fallback to port 3000 */
 const PORT = process.env.PORT || 3000;

@@ -4,28 +4,10 @@ import { auth } from '@/app/(auth)/auth';
 import { deleteLetter, getLetterById, updateLetterDraft } from '@/lib/db/queries';
 import { toLocaleDigits, toWesternDigits } from '@/lib/locale-digits';
 import {
-  formatReference,
   parseReference,
 } from '@/lib/letters/reference-sequence';
+import { replaceReferenceInHtml } from '@/lib/letters/replace-reference';
 import { resolveLetterPaperSize } from '@/lib/letters/paper-size';
-
-function replaceReferenceInHtml(
-  html: string,
-  oldNumber: string,
-  newNumber: number,
-  locale: string,
-): string {
-  const oldWestern = toWesternDigits(oldNumber).replace(/\D/g, '');
-  if (!oldWestern) return html;
-  const newWestern = String(newNumber);
-  const oldLocalized = toLocaleDigits(oldWestern, locale === 'mr' ? 'mr' : 'en');
-  const newLocalized = toLocaleDigits(newWestern, locale === 'mr' ? 'mr' : 'en');
-  return html
-    .split(oldLocalized)
-    .join(newLocalized)
-    .split(oldWestern)
-    .join(newWestern);
-}
 
 export async function GET(
   _request: Request,
@@ -124,14 +106,10 @@ export async function PATCH(
     if (clientNumber && stored.number && Number.isFinite(storedNumber)) {
       nextHtml = replaceReferenceInHtml(
         nextHtml,
+        stored.prefix,
         clientNumber,
         storedNumber,
-        locale,
       );
-      const clientFull = formatReference(stored.prefix, clientNumber);
-      if (clientFull && clientFull !== existing.referenceNo) {
-        nextHtml = nextHtml.split(clientFull).join(existing.referenceNo);
-      }
     }
 
     const result = await updateLetterDraft({

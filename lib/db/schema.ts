@@ -701,6 +701,8 @@ export type RegisterEntry = {
   /** CC recipients, one per line. */
   cc: string | null;
   govFollowUpMatterId: string | null;
+  /** Never sent to outside AI services. */
+  restricted: boolean;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;

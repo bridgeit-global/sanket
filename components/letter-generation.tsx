@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { AiDraftPanel } from '@/components/ai-draft/ai-draft-panel';
+import { pickDraftFields, type DraftFields } from '@/lib/ai-draft/content';
 import { useSession } from 'next-auth/react';
 import { useEffect, useMemo, useRef, useState, useCallback, type Dispatch, type SetStateAction } from 'react';
 import { useModalBack } from '@/hooks/use-modal-back';
@@ -1913,6 +1915,7 @@ export function LetterGeneration({
       subject: govFollowUpPrefill.subject,
     };
   });
+  const [aiDraftId, setAiDraftId] = useState<string | null>(null);
   const [paragraphRows, setParagraphRows] = useState<string[]>(() => ['']);
   const paragraphRowsRef = useRef(paragraphRows);
   paragraphRowsRef.current = paragraphRows;
@@ -2262,6 +2265,29 @@ export function LetterGeneration({
       }
     },
     [],
+  );
+
+  const applyAiDraft = useCallback(
+    (draft: DraftFields, draftLocale: LetterLocale) => {
+      if (draftLocale !== letterLocale) {
+        skipNextLocaleSyncRef.current = true;
+        setLetterLocale(draftLocale);
+      }
+      const merged = { ...generalFields, ...draft };
+      setGeneralFields(merged);
+      setSecondaryToOpen(generalSecondaryHasContent(merged));
+      setCopyToOpen(
+        generalCopyHasContent(merged) ||
+          parseGeneralLetterCcRecipients(merged.ccRecipients).length > 0,
+      );
+      setParagraphRows(
+        resolveGeneralLetterBodyBlocks(merged).flatMap((block) =>
+          block.kind === 'paragraph' ? [block.text] : [],
+        ),
+      );
+      setFieldErrors({});
+    },
+    [generalFields, letterLocale],
   );
 
   const syncReferenceFields = useCallback((prefix: string, number: string) => {
@@ -4922,6 +4948,9 @@ export function LetterGeneration({
         // Keep the letter's own reference number. Without one, the register
         // assigns the next number for the document type.
         autoSequence: !hasReferenceNumber,
+        ...(letter.id === 'draft-letter' && aiDraftId
+          ? { aiDraftId, aiDraftFields: letter.fields }
+          : {}),
       }),
     });
     const json = await res.json().catch(() => ({}));
@@ -5063,6 +5092,7 @@ export function LetterGeneration({
         lastOutwardRegisteredRefNo.current || letter.referenceNo;
       markOutwardAdded(registeredRefNo);
       setDraftOutwardAddedRefNo(registeredRefNo);
+      setAiDraftId(null);
       setDraftOutwardDialogOpen(false);
       toast.success(t('letterGeneration.savedLetters.addToOutwardSuccess'));
       // Keep the number shown for this letter when the list below grows.
@@ -7246,6 +7276,15 @@ export function LetterGeneration({
                 </Card>
               ) : (
                 <>
+              {clientOnly && activeTab === 'general' && !editingIssuedLetter ? (
+                <AiDraftPanel
+                  fields={pickDraftFields(generalFields)}
+                  locale={letterLocale}
+                  draftId={aiDraftId}
+                  onDraftIdChange={setAiDraftId}
+                  onApply={applyAiDraft}
+                />
+              ) : null}
               {editingIssuedLetter ? (
                 <div
                   className="mb-6 flex flex-col gap-3 rounded-md border border-primary/30 bg-primary/5 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"

@@ -42,7 +42,9 @@ export async function GET(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const hasAccess = await canAccessEntry(session.user.id, entry.type);
+    const hasAccess =
+      (await canAccessEntry(session.user.id, entry.type)) &&
+      (!entry.restricted || (await hasModuleAccess(session.user.id, 'io-register')));
     if (!hasAccess) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

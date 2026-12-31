@@ -2904,5 +2904,205 @@
       "recentOfficers": "Recently used",
       "addressBook": "Address book"
     }
+  },
+  "aiDraft": {
+    "title": "AI Draft",
+    "description": "Describe the matter and AI fills the subject and body. A person must approve the draft before it can be registered.",
+    "instructions": "Instructions",
+    "instructionsPlaceholder": "What is the matter, and what should the recipient do?",
+    "instructionsHint": "Write in Marathi, Hindi or English. The text goes to an outside AI service that keeps no copy. Do not enter confidential details.",
+    "type": {
+      "label": "Letter type",
+      "do": "D.O. letter",
+      "representation": "Representation",
+      "recommendation": "Recommendation",
+      "covering": "Covering letter",
+      "reminder": "Reminder",
+      "expedite": "Request for early action",
+      "meeting": "Request for a meeting",
+      "atr": "Request for Action Taken Report",
+      "approval": "Request for administrative approval",
+      "sanction": "Request for financial sanction",
+      "grievance": "Public grievance",
+      "enquiry": "Complaint and enquiry",
+      "policy": "Policy change",
+      "reply": "Reply to a letter",
+      "appreciation": "Appreciation"
+    },
+    "tone": {
+      "label": "Tone",
+      "standard": "Standard D.O.",
+      "polite": "Polite",
+      "administrative": "Administrative",
+      "assertive": "Assertive",
+      "strong": "Strongly worded",
+      "urgent": "Urgent",
+      "technical": "Technical",
+      "legal": "Legal",
+      "policy": "Policy"
+    },
+    "length": {
+      "label": "Length",
+      "short": "Short",
+      "standard": "Within one page",
+      "detailed": "Detailed"
+    },
+    "expectedAction": "Expected action (optional)",
+    "expectedActionPlaceholder": "For example, a site inspection",
+    "project": "Project (optional)",
+    "noProject": "No project",
+    "sources": "Earlier letters",
+    "sourcesHint": "AI sees only the number, date, office and subject of these letters. It does not read the files. An enclosure is listed here, but attach its file yourself.",
+    "suggestSources": "Suggest related letters",
+    "addSource": "Use",
+    "removeSource": "Remove letter",
+    "role": {
+      "label": "Use this letter as",
+      "reference": "Reference (संदर्भ)",
+      "enclosure": "Enclosure (सोबत)",
+      "both": "Reference and enclosure",
+      "background": "Background only, not printed"
+    },
+    "generate": "Generate draft",
+    "generating": "Writing the draft…",
+    "generated": "Draft ready. Check every fact before sending it for approval.",
+    "undo": "Undo last AI change",
+    "startNew": "Start another draft",
+    "discard": "Discard draft",
+    "discardConfirm": "Discard this AI draft? You will not be able to register it.",
+    "edit": "Edit with AI",
+    "revise": {
+      "improve": "Improve",
+      "concise": "Shorten",
+      "elaborate": "Expand",
+      "stronger": "Stronger",
+      "polite": "More polite",
+      "grammar": "Fix language",
+      "simplify": "Simplify",
+      "repetition": "Remove repetition",
+      "public_interest": "Public interest",
+      "subject": "New subject",
+      "conclusion": "New conclusion"
+    },
+    "target": {
+      "label": "Part to change",
+      "all": "Whole letter",
+      "paragraph": "Paragraph {number} only"
+    },
+    "customPlaceholder": "Tell AI what to change",
+    "apply": "Change",
+    "verification": {
+      "title": "Verification required",
+      "number": "{value} is not in your instructions or selected letters",
+      "source": "The draft mentions a source you did not give: {value}"
+    },
+    "submit": "Send for approval",
+    "submitted": "Sent for approval",
+    "next": {
+      "draft": "Someone else must approve this exact text before it goes to the outward register.",
+      "in_review": "Waiting for an admin to approve it.",
+      "changes_requested": "Make the changes, then send it again.",
+      "approved": "Approved. You can now add it to the outward register. Any change needs approval again."
+    },
+    "status": {
+      "draft": "Draft",
+      "in_review": "Waiting for approval",
+      "changes_requested": "Changes requested",
+      "approved": "Approved"
+    },
+    "myDrafts": "My AI drafts",
+    "waitingForYou": "Waiting for your approval",
+    "review": "Review",
+    "reviewTitle": "Review this letter",
+    "close": "Close",
+    "note": "Note to the author (optional)",
+    "reviewerNote": "Reviewer's note",
+    "approve": "Approve this text",
+    "return": "Return for changes",
+    "approved": "Draft approved",
+    "returned": "Draft returned",
+    "letter": {
+      "to": "To",
+      "secondTo": "Second recipient",
+      "subject": "Subject",
+      "references": "References",
+      "salutation": "Salutation",
+      "body": "Body",
+      "signature": "Signature",
+      "enclosures": "Enclosures",
+      "copyTo": "Copy to",
+      "hasTable": "This letter also has a table. Ask the author for the preview before approving."
+    },
+    "errors": {
+      "failed": "Something went wrong. Please try again.",
+      "forbidden": "You do not have access to do this.",
+      "not_found": "This draft or letter no longer exists.",
+      "disabled": "AI drafting is switched off.",
+      "not_configured": "AI drafting is not set up yet.",
+      "limit_reached": "This month's AI spending limit is reached.",
+      "unavailable": "The AI service did not respond. Your letter is unchanged. Try again.",
+      "bad_reply": "AI returned an unusable draft. Your letter is unchanged. Try again.",
+      "restricted_source": "A selected letter is marked Restricted and cannot be sent to AI.",
+      "wrong_status": "This draft was changed elsewhere. Open it again.",
+      "own_approval": "You cannot approve your own draft.",
+      "bad_paragraph": "Choose a paragraph that has text.",
+      "invalid_request": "Check the instructions and try again."
+    }
+  },
+  "correspondence": {
+    "title": "Related letters",
+    "open": "Links",
+    "inward": "Inward",
+    "outward": "Outward",
+    "follow_up": "Follow-up",
+    "linked": "Linked letters",
+    "noLinks": "No letters linked yet.",
+    "add": "Link a letter",
+    "thisLetter": "This letter",
+    "link": "Link",
+    "unlink": "Remove link",
+    "search": "Search by number, subject or office",
+    "suggested": "Suggestions",
+    "none": "No matching letters found.",
+    "outgoing": {
+      "reply_to": "replies to",
+      "reminder_of": "is a reminder of",
+      "refers_to": "refers to",
+      "encloses": "encloses"
+    },
+    "incoming": {
+      "reply_to": "Reply received in",
+      "reminder_of": "Reminder sent in",
+      "refers_to": "Referred to by",
+      "encloses": "Enclosed in"
+    },
+    "strength": {
+      "strong": "Strong match",
+      "likely": "Likely match",
+      "possible": "Possible match"
+    },
+    "reasons": {
+      "cited_with_date": "its number and date are quoted",
+      "cited": "its number is quoted",
+      "same_matter": "same follow-up matter",
+      "same_project": "same project",
+      "similar_subject": "similar subject",
+      "same_office": "same office"
+    },
+    "otherProjects": "Other projects",
+    "otherProjectsHint": "The main project stays on the register entry. Add any others here.",
+    "addProject": "Add a project",
+    "restricted": "Restricted letter",
+    "restrictedHint": "Never sent to AI, and hidden from people without the I/O Register.",
+    "loadError": "Could not load this. Please try again.",
+    "saveError": "Could not save this. Please try again.",
+    "timeline": {
+      "title": "Timeline",
+      "description": "Letters and follow-ups for this project, newest first.",
+      "empty": "Nothing recorded yet.",
+      "secondary": "Also linked",
+      "links": "{count} linked",
+      "hidden": "Restricted letter"
+    }
   }
 }

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbo",
+    "dev:staging": "node --env-file=.env.staging node_modules/next/dist/bin/next dev --turbo",
     "build": "bash scripts/vercel-migrate.sh && pnpm next build",
     "start": "next start",
     "db:migrate:deploy": "bash scripts/vercel-migrate.sh",

@@ -12,6 +12,11 @@ if [[ -z "$PROJECT_REF" ]]; then
   exit 2
 fi
 
+if [[ "$PROJECT_REF" == "dzvothiirlbzozllokry" && "${ALLOW_MAIN_DATABASE:-}" != "true" ]]; then
+  echo "Error: this is the live eOffice database. Set ALLOW_MAIN_DATABASE=true to continue."
+  exit 3
+fi
+
 if ! command -v supabase >/dev/null 2>&1; then
   echo "Error: supabase CLI not found in PATH."
   echo "Install: https://supabase.com/docs/guides/cli/getting-started"

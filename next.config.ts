@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 import withSerwistInit from '@serwist/next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
+import { assertNotMainDatabase } from './lib/supabase/main-database-guard';
 import packageJson from './package.json';
 
 const withSerwist = withSerwistInit({
@@ -39,4 +41,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withSerwist(nextConfig);
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) {
+    assertNotMainDatabase(process.env, 'The local app');
+  }
+  return withSerwist(nextConfig);
+}

@@ -26,6 +26,8 @@ Verify DB: `pnpm db:verify`.
 
 ### Gotchas
 
+- **Staging vs live data:** `.env.staging` (gitignored) points at the `e-office-staging` Supabase project, which Vercel Preview also uses. Run `pnpm dev:staging`. `pnpm dev`, `pnpm test` and `scripts/supabase-db-push.sh` refuse the live database unless `ALLOW_MAIN_DATABASE=true`. Preview builds do not run migrations; apply them to staging by hand.
+- **AI letter text** goes only through `lib/ai/gateway.ts` (masking, no-retention routing, monthly limit, usage log). Never send entries marked `restricted`.
 - New users from `/register` have **no role** and land on `/modules/profile` (“No role assigned”). Module access is permission-gated in the DB.
 - Redis / Brave Search / WhatsApp worker / VAPID are optional; core auth + most modules work without them.
 - **File storage:** always Supabase Storage (`supabase.storage`). Do not use Vercel Blob (`@vercel/blob` / `BLOB_READ_WRITE_TOKEN`) for new or migrated uploads.
